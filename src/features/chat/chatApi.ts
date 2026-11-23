@@ -1,5 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
-import type { ChatMeta, ChatDetail, FeedbackVote } from '../../types/chat.types';
+import type { ChatMeta, ChatDetail, FeedbackVote, CostEstimate, CostEstimateRequest } from '../../types/chat.types';
 import type { AiModel } from '../../types/model.types';
 import { baseQueryWithReauth } from '../../utils/baseQuery';
 
@@ -24,7 +24,8 @@ export const chatApi = createApi({
         return `/chats?${q}`;
       },
       transformResponse: (r: PaginatedChats) => r.data,
-      providesTags: ['Chat'],
+      // LIST lets the title refresh (F030) refetch just the sidebar, not every open transcript.
+      providesTags: ['Chat', { type: 'Chat', id: 'LIST' }],
     }),
     getChat: builder.query<ChatDetail, { id: string; before_id?: string; limit?: number }>({
       query: ({ id, before_id, limit }) => {
@@ -74,6 +75,26 @@ export const chatApi = createApi({
         body: { vote },
       }),
     }),
+    /**
+     * Stops the reply being written in a chat (F001, contract phase2.md §1). Works for
+     * durable and live streams; `stopped: false` means nothing was streaming. No tags:
+     * the caller waits for the stream's `done` or polls until the reply reads `stopped`.
+     */
+    stopReply: builder.mutation<{ stopped: boolean }, { chatId: string; assistantMessageId?: string | null }>({
+      query: ({ chatId, assistantMessageId }) => ({
+        url: `/chats/${chatId}/stop`,
+        method: 'POST',
+        body: assistantMessageId ? { assistant_message_id: assistantMessageId } : {},
+      }),
+    }),
+    /**
+     * What the next send would cost (F024 / G02, contract phase2.md §3). Charges nothing;
+     * rate limited at about 60/min, and the composer keeps the last estimate on any error.
+     * A mutation only because it is a POST: nothing is cached or invalidated.
+     */
+    estimateCost: builder.mutation<CostEstimate, CostEstimateRequest>({
+      query: (body) => ({ url: '/chats/estimate', method: 'POST', body }),
+    }),
     getModels: builder.query<AiModel[], void>({
       query: () => '/models',
       transformResponse: (r: { data: AiModel[] } | AiModel[]) =>
@@ -95,5 +116,7 @@ export const {
   useRevokeShareMutation,
   useMoveChatMutation,
   useSubmitFeedbackMutation,
+  useStopReplyMutation,
+  useEstimateCostMutation,
   useGetModelsQuery,
 } = chatApi;

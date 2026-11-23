@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { User, Shield, CreditCard, Bot, Palette, Bell, Trash2, Users, FileText } from 'lucide-react';
+import { User, Shield, CreditCard, Bot, Palette, Bell, Trash2, Users, FileText, MessageSquareText } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ProfileSection }        from '../features/settings/components/ProfileSection';
 import { SecuritySection }       from '../features/settings/components/SecuritySection';
 import { BillingSection }        from '../features/settings/components/BillingSection';
 import { AIPreferencesSection }  from '../features/settings/components/AIPreferencesSection';
+import { CustomInstructionsSection } from '../features/settings/components/CustomInstructionsSection';
 import { AppearanceSection }     from '../features/settings/components/AppearanceSection';
 import { NotificationsSection }  from '../features/settings/components/NotificationsSection';
 import { isLocalDev, PLANS_ENABLED } from '../utils/env';
@@ -16,6 +17,7 @@ const NAV = [
   { id: 'security',     label: 'Security',         icon: Shield,     group: 'ACCOUNT'      },
   { id: 'billing',      label: 'Billing',          icon: CreditCard, group: 'ACCOUNT'      },
   { id: 'ai',           label: 'AI Models',        icon: Bot,        group: 'PREFERENCES'  },
+  { id: 'instructions', label: 'Custom instructions', icon: MessageSquareText, group: 'PREFERENCES' },
   { id: 'appearance',   label: 'Appearance',       icon: Palette,    group: 'PREFERENCES'  },
   { id: 'notifications',label: 'Notifications',    icon: Bell,       group: 'PREFERENCES'  },
 ] as const;
@@ -33,29 +35,31 @@ export default function SettingsPage() {
   const groups = [...new Set(VISIBLE_NAV.map((n) => n.group))];
 
   return (
-    <div className="flex flex-1 overflow-hidden">
-      {/* Settings nav */}
-      <aside className="w-52 shrink-0 border-r border-surface-3 p-4">
+    <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
+      {/* Settings nav: a sideways-scrolling strip on a phone, a column from md up. */}
+      <aside className="flex shrink-0 gap-4 overflow-x-auto border-b border-surface-3 p-3 md:block md:w-52 md:overflow-x-visible md:border-b-0 md:border-r md:p-4">
         {groups.map((group) => (
-          <div key={group} className="mb-4">
-            <p className="mb-1 px-2 text-xs font-semibold uppercase tracking-widest text-gray-600">{group}</p>
+          <nav key={group} aria-label={group.toLowerCase()} className="flex shrink-0 items-center gap-1 md:mb-4 md:block">
+            <p className="mb-1 hidden px-2 text-xs font-semibold uppercase tracking-widest text-gray-600 md:block">{group}</p>
             {VISIBLE_NAV.filter((n) => n.group === group).map((n) => (
               <button
                 key={n.id}
+                type="button"
                 onClick={() => setActive(n.id)}
+                aria-current={active === n.id ? 'page' : undefined}
                 className={clsx(
-                  'flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors',
+                  'flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 md:w-full',
                   active === n.id ? 'bg-surface-3 text-white' : 'text-gray-400 hover:bg-surface-2 hover:text-white',
                 )}
               >
-                <n.icon className="h-4 w-4" />
+                <n.icon className="h-4 w-4" aria-hidden="true" />
                 {n.label}
               </button>
             ))}
-          </div>
+          </nav>
         ))}
         {isLocalDev && (
-          <div className="mt-2 border-t border-surface-3 pt-2">
+          <div className="hidden md:mt-2 md:block md:border-t md:border-surface-3 md:pt-2">
             <p className="mb-1 px-2 text-xs font-semibold uppercase tracking-widest text-gray-600">DEVELOPER</p>
             <Link
               to="/team/agents"
@@ -66,17 +70,17 @@ export default function SettingsPage() {
             </Link>
           </div>
         )}
-        <div className="mt-2 border-t border-surface-3 pt-2">
-          <p className="mb-1 px-2 text-xs font-semibold uppercase tracking-widest text-gray-600">DATA</p>
+        <div className="flex shrink-0 items-center gap-1 md:mt-2 md:block md:border-t md:border-surface-3 md:pt-2">
+          <p className="mb-1 hidden px-2 text-xs font-semibold uppercase tracking-widest text-gray-600 md:block">DATA</p>
           <Link
             to="/privacy"
-            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-400 transition-colors hover:bg-surface-2 hover:text-white"
+            className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 py-2 text-sm text-gray-400 transition-colors hover:bg-surface-2 hover:text-white md:w-full"
           >
             <FileText className="h-4 w-4" /> Privacy Policy
           </Link>
           <Link
             to="/delete-account"
-            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-gray-400 transition-colors hover:bg-surface-2 hover:text-white"
+            className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 py-2 text-sm text-gray-400 transition-colors hover:bg-surface-2 hover:text-white md:w-full"
           >
             <Trash2 className="h-4 w-4" /> Delete account
           </Link>
@@ -84,11 +88,12 @@ export default function SettingsPage() {
       </aside>
 
       {/* Content */}
-      <div className="flex-1 overflow-auto p-6">
+      <div className="min-w-0 flex-1 overflow-auto p-4 md:p-6">
         {active === 'profile'       && <ProfileSection />}
         {active === 'security'      && <SecuritySection />}
         {active === 'billing' && PLANS_ENABLED && <BillingSection />}
         {active === 'ai'            && <AIPreferencesSection />}
+        {active === 'instructions'  && <CustomInstructionsSection />}
         {active === 'appearance'    && <AppearanceSection />}
         {active === 'notifications' && <NotificationsSection />}
       </div>

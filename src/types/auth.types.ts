@@ -24,6 +24,18 @@ export interface User {
   two_factor_enabled:  boolean;
   credit_balance:      number;
   email_verified_at:   string | null;
+  /**
+   * F035 (contract phase2.md §5). Only on `GET /user/settings` and its PUT; the login
+   * payload may omit it, so read it from the settings query, not the auth user.
+   */
+  custom_instructions?: CustomInstructions;
+}
+
+export interface CustomInstructions {
+  enabled:        boolean;
+  /** At most 1500 characters (counted as the API does: code points). */
+  about_you:      string;
+  response_style: string;
 }
 
 export interface AuthState {

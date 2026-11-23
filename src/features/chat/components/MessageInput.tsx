@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, KeyboardEvent } from 'react';
+import { useState, useRef, useEffect, useId, KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, Square, Plus, X, BookOpen } from 'lucide-react';
+import { Send, Square, Plus, X, BookOpen, Loader2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useChat } from '../../../hooks/useChat';
 import { useAppSelector, useAppDispatch } from '../../../app/hooks';
@@ -8,6 +8,9 @@ import { showToast } from '../../../app/uiSlice';
 import { PromptLibraryPanel } from '../../prompts/PromptLibraryPanel';
 import { ModelSelector } from './ModelSelector';
 import { ChatErrorNotice } from './ChatErrorNotice';
+import { ReplyRecoveryBanner } from './ReplyRecoveryBanner';
+import { CostHint } from './CostHint';
+import { useCostEstimate } from '../useCostEstimate';
 
 const MAX_CHARS   = 4000;
 const MAX_FILES   = 5;
@@ -30,7 +33,11 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { sendMessage, retryTurn, stopGeneration } = useChat();
   const isStreaming  = useAppSelector((s) => s.streaming.isStreaming);
+  const stopping     = useAppSelector((s) => s.streaming.stopping);
   const activeChatId = useAppSelector((s) => s.chat.activeChatId);
+  const selectedModel = useAppSelector((s) => s.chat.selectedModel);
+  const hintId       = useId();
+  const estimate     = useCostEstimate({ content: value, files, model: selectedModel, chatId: activeChatId, projectId });
   const outOfCredits = useAppSelector((s) => s.chat.outOfCredits);
   // The notice already says "out of credits" with a link; don't repeat it in the footer.
   const creditsNoticeShown = useAppSelector((s) => s.chat.streamError?.code === 'INSUFFICIENT_CREDITS');
@@ -99,6 +106,7 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
   return (
     <div className={variant === 'docked' ? 'border-t border-surface-3 px-4 py-3' : ''}>
       <div className="mx-auto max-w-3xl">
+        <ReplyRecoveryBanner />
         <ChatErrorNotice
           onRetry={(retry) => retryTurn(retry, projectId)}
         />
@@ -155,6 +163,7 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
             rows={1}
             maxLength={MAX_CHARS}
             aria-label="Message PotatoChat"
+            aria-describedby={hintId}
             className="w-full resize-none bg-transparent px-4 pt-3 pb-2 text-sm text-white placeholder-gray-500 focus:outline-none"
           />
 
@@ -190,8 +199,17 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
             )}
 
             {isStreaming ? (
-              <button onClick={stopGeneration} aria-label="Stop generating" title="Stop generating" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-white hover:bg-surface-4">
-                <Square className="h-3.5 w-3.5 fill-white" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => { void stopGeneration(); }}
+                disabled={stopping}
+                aria-label={stopping ? 'Stopping' : 'Stop generating'}
+                title={stopping ? 'Stopping…' : 'Stop generating'}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-white hover:bg-surface-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 disabled:cursor-wait disabled:opacity-70"
+              >
+                {stopping
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  : <Square className="h-3.5 w-3.5 fill-white" aria-hidden="true" />}
               </button>
             ) : (
               <button
@@ -208,14 +226,12 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
         </div>
 
         {outOfCredits && !creditsNoticeShown ? (
-          <p className="mt-2 text-center text-xs text-red-400">
+          <p id={hintId} className="mt-2 text-center text-xs text-red-400">
             You&apos;re out of credits.{' '}
             <Link to="/usage" className="underline hover:text-red-300">See when they top up.</Link>
           </p>
         ) : (
-          <p className="mt-2 text-center text-xs text-gray-600">
-            PotatoChat can make mistakes. Verify important information.
-          </p>
+          <CostHint id={hintId} estimate={estimate} active={!!value.trim() || files.length > 0} />
         )}
 
         <input

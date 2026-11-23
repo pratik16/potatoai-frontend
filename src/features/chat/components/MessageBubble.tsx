@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import { clsx } from 'clsx';
-import { Sparkles } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -8,7 +7,8 @@ import rehypeKatex from 'rehype-katex';
 import type { Message, Attachment } from '../../../types/chat.types';
 import { useAppSelector } from '../../../app/hooks';
 import { Avatar } from '../../../components/ui/Avatar';
-import { MODEL_COLORS, MODEL_NAMES } from '../../../utils/modelConfig';
+import { ModelAttribution } from './ModelAttribution';
+import { useModelLookup } from '../useModelLookup';
 import { ThinkingBlock } from './ThinkingBlock';
 import { MessageActions, type RegenerateTarget } from './MessageActions';
 
@@ -55,6 +55,8 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
   // instead of being mangled by markdown escapes, just without KaTeX typesetting.
   const mathOn = user?.math_rendering !== false;
   const isUser = message.role === 'user';
+  const lookup = useModelLookup();
+  const answered = lookup(message.model);
 
   return (
     <div data-message-role={message.role} className={clsx('group mb-6 flex gap-3', isUser && 'flex-row-reverse')}>
@@ -63,31 +65,23 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
       ) : (
         <div
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-          style={{ backgroundColor: MODEL_COLORS[message.model ?? ''] ?? '#7c3aed' }}
+          style={{ backgroundColor: answered?.colour ?? '#7c3aed' }}
+          aria-hidden="true"
         >
-          {(MODEL_NAMES[message.model ?? ''] ?? 'AI')[0]}
+          {(message.model_name || answered?.name || 'AI')[0]}
         </div>
       )}
 
       <div className="max-w-[75%]">
-        {!isUser && message.model && (
-          <div className="mb-1 flex items-center gap-2">
-            <span className="text-xs font-medium" style={{ color: MODEL_COLORS[message.model] }}>
-              PotatoChat
-            </span>
-            <span className="rounded bg-surface-3 px-1.5 py-0.5 text-xs text-gray-400">
-              {MODEL_NAMES[message.model] ?? message.model}
-            </span>
-            {message.routed_from === 'auto' && (
-              <span
-                className="flex items-center gap-1 rounded bg-potato-500/10 px-1.5 py-0.5 text-xs text-potato-500"
-                title={message.question_type ? `Auto classified this as: ${message.question_type}` : 'Routed by Auto'}
-              >
-                <Sparkles className="h-3 w-3" />
-                Auto
-              </span>
-            )}
-          </div>
+        {!isUser && (
+          <ModelAttribution
+            model={message.model}
+            modelName={message.model_name}
+            requestedModel={message.requested_model}
+            routeReason={message.route_reason}
+            routedFrom={message.routed_from}
+            questionType={message.question_type}
+          />
         )}
 
         {message.thinking_content && <ThinkingBlock content={message.thinking_content} />}

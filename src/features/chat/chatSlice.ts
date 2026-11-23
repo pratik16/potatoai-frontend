@@ -57,15 +57,10 @@ const chatSlice = createSlice({
     },
     /** Replaces the transcript wholesale — the initial (most-recent-page) load only. */
     setMessages: (state, action: PayloadAction<MessagesPage>) => {
-      const incoming = action.payload.messages;
-      // A reply stopped mid-stream is shown at once as a local `partial-*` message (see
-      // useChat's stopGeneration); the server saves its own copy only once it notices the
-      // abort. Until a page arrives with that reply, i.e. while the server transcript
-      // still ends on the user message, keep the partial instead of erasing it.
-      const tail = state.activeMessages[state.activeMessages.length - 1];
-      const keepPartial = tail?.role === 'assistant' && tail.id.startsWith('partial-')
-        && incoming[incoming.length - 1]?.role === 'user';
-      state.activeMessages = keepPartial ? [...incoming, tail] : incoming;
+      // A reply still being written (F001 durable replies, status 'streaming') is drawn
+      // by the streaming slice, live or polled (TypingIndicator), never as a settled
+      // bubble: otherwise a refetch mid-reply would show it twice.
+      state.activeMessages = action.payload.messages.filter((m) => m.status !== 'streaming');
       state.hasMoreMessages = action.payload.has_more;
     },
     /** Splices an older page onto the front without disturbing the loaded tail — scroll-up pagination. */
@@ -77,6 +72,13 @@ const chatSlice = createSlice({
     },
     addMessage: (state, action: PayloadAction<Message>) => {
       state.activeMessages.push(action.payload);
+    },
+    /** Adds a message, or replaces the loaded copy with the same id (a polled reply that just finished). */
+    upsertMessage: (state, action: PayloadAction<Message>) => {
+      const id  = action.payload._id ?? action.payload.id;
+      const idx = state.activeMessages.findIndex((m) => (m._id ?? m.id) === id || m.id === id);
+      if (idx === -1) state.activeMessages.push(action.payload);
+      else state.activeMessages[idx] = action.payload;
     },
     updateLastMessage: (state, action: PayloadAction<Partial<Message>>) => {
       const last = state.activeMessages[state.activeMessages.length - 1];
@@ -120,6 +122,7 @@ export const {
   setMessages,
   prependMessages,
   addMessage,
+  upsertMessage,
   updateLastMessage,
   updateMessageById,
   truncateAfter,

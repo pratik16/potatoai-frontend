@@ -4,7 +4,8 @@ import { useStore } from 'react-redux';
 import type { AppDispatch, RootState } from '../app/store';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import {
-  startStream, appendToken, appendThinking, updateArtifact, setRoutedModel, stopStream, resetStream,
+  startStream, setStreamChat, streamStarted, appendToken, appendThinking, updateArtifact, setRoutedModel,
+  setStopping, stopStream, resetStream, type PollReason,
 } from '../features/chat/streamingSlice';
 import {
   addMessage, prependChat, setActiveChat, updateMessageById, setOutOfCredits, setStreamError,
@@ -16,15 +17,17 @@ import { isEmailNotVerified } from '../features/auth/verification';
 import { retryAfterSeconds, type ApiErrorBody } from '../utils/apiError';
 import { chatApi } from '../features/chat/chatApi';
 import { settingsApi } from '../features/settings/settingsApi';
+import { errorCopy, RETRYABLE, isServerMessageId } from '../features/chat/streamErrors';
+import { pollSoon, requestStop, startReplyPolling } from '../features/chat/replyPolling';
+import { scheduleTitleRefresh } from '../features/chat/titleRefresh';
 import type { Message, StreamRetry } from '../types/chat.types';
 
+export { STREAM_ERRORS } from '../features/chat/streamErrors';
+export { isServerMessageId };
+
 const STREAM_TIMEOUT_MS = 30_000;
-// After a client abort (Stop, or the idle timeout) the server only notices on a later
-// failed write and then saves the partial reply: measured 2.5-2.9s on localtest for a
-// 1 token/s reply, sooner for faster ones. The transcript refetches at each of these
-// delays; only the first one that finds the saved reply changes anything on screen, and
-// until then chatSlice.setMessages keeps the on-screen partial.
-const ABORT_SETTLE_MS = [1_500, 3_000, 4_500, 8_000];
+/** Contract phase2.md §1: after asking the server to stop, wait this long for the stream's own `done`. */
+const STOP_GRACE_MS = 5_000;
 
 const IMAGE_GAVE_UP = "The image didn't finish in time. Please try again.";
 const IMAGE_FAILED  = "Couldn't generate that image. Please try again.";
@@ -65,52 +68,21 @@ export async function pollImageAsset(
   }
 }
 
-// Keys are the SCREAMING_SNAKE_CASE `code` values the API returns — both on an HTTP
-// error body and on the `error` SSE frame. See backend/CLAUDE.md §1.
-// NOTE: DUPLICATE_MESSAGE_ID is intentionally not here — it is not a user-facing
-// failure, see the dedicated handling below.
-export const STREAM_ERRORS: Record<string, string> = {
-  RATE_LIMIT_EXCEEDED:   "You've hit the message limit for now.",
-  INSUFFICIENT_CREDITS:  "You're out of credits.",
-  CONTEXT_TOO_LONG:      'This chat is too long for the selected model.',
-  PROVIDER_ERROR:        'AI provider error. Please try again.',
-  MODEL_DISABLED:        'This model has been turned off. Pick another model to continue.',
-  MODEL_NOT_FOUND:       'That model is no longer available. Pick another model to continue.',
-  MODEL_PRICING_MISSING: 'This model is temporarily unavailable. Pick another model or try again later.',
-  // Client-side codes: failures that never reached (or never came back from) the API.
-  STREAM_TIMEOUT:        'The response timed out.',
-  NETWORK_ERROR:         'Connection lost before the reply finished.',
-};
-
 /**
- * Codes whose API `message` is shown as-is (it carries specifics, such as the open-stream
- * limit), with this copy only as the fallback when the body has none.
+ * The SSE stream this tab is reading. One per tab, at module scope rather than a ref per
+ * hook instance: the composer's Stop button and a reply's Regenerate button are different
+ * useChat() callers, and Stop has to reach whichever of them started the stream.
  */
-const SERVER_COPY_FALLBACKS: Record<string, string> = {
-  // Contract phase1.md §1 (A04): 429 before the stream, nothing charged.
-  STREAM_LIMIT: 'You already have replies generating. Wait for one to finish or stop it.',
-};
-
-function errorCopy(code: string, apiMessage?: string): string {
-  if (code in SERVER_COPY_FALLBACKS) return apiMessage || SERVER_COPY_FALLBACKS[code];
-  return STREAM_ERRORS[code] ?? apiMessage ?? 'Something went wrong. Please try again.';
+interface LiveTurn {
+  controller: AbortController;
+  /** Ends this connection; if the reply goes on server-side, polling takes over (finish()). */
+  handOver:   (reason: PollReason) => void;
+  /** The server accepted Stop: give the stream STOP_GRACE_MS to send `done`, then hand over. */
+  awaitStop:  () => void;
+  /** Set by the `started` frame: the reply is durable and outlives this connection. */
+  durableId:  () => string | null;
 }
-
-/**
- * Codes where repeating the same turn can succeed. "Try again" reuses the failed
- * attempt's client_message_id, so the backend resumes the turn (or answers 409
- * DUPLICATE_MESSAGE_ID if it actually landed) instead of saving and billing it twice.
- */
-const RETRYABLE = new Set(['PROVIDER_ERROR', 'STREAM_TIMEOUT', 'NETWORK_ERROR', 'STREAM_LIMIT']);
-
-/** A saved (server) message id, as opposed to the optimistic client UUID. */
-export const isServerMessageId = (id: string | undefined | null): id is string =>
-  !!id && /^[0-9a-f]{24}$/i.test(id);
-
-// One stream per tab, so one controller at module scope rather than a ref per hook
-// instance: the composer's Stop button and a reply's Regenerate button are different
-// useChat() callers, and Stop has to abort whichever of them started the stream.
-let activeController: AbortController | null = null;
+let liveTurn: LiveTurn | null = null;
 
 export interface SendOptions {
   /** Re-run an earlier send that failed (from the error notice), instead of starting a new turn. */
@@ -137,6 +109,8 @@ interface StreamTurn {
   retry:      StreamRetry;
   /** The API refused the turn before the stream started: undo the optimistic transcript. */
   onRefused?: () => void;
+  /** The stream delivered `done` (the reply is saved). */
+  onDone?:    () => void;
 }
 
 export function useChat() {
@@ -149,7 +123,8 @@ export function useChat() {
 
   /**
    * Runs one turn's SSE stream: the idle timer, Stop, the silent PROVIDER_ERROR retry,
-   * the `done` commit and every error path. The caller has already dispatched
+   * the `done` commit, every error path, and the hand-over to polling when the
+   * connection ends before a durable reply does. The caller has already dispatched
    * startStream() and put its optimistic messages on screen.
    */
   const runTurn = useCallback(async (turn: StreamTurn) => {
@@ -159,6 +134,14 @@ export function useChat() {
     // True once the API accepted the request (2xx) and the stream began. A send that
     // got that far has its user message saved server-side.
     let accepted = false;
+    // From the `started` frame (contract phase2.md §1): the reply exists server-side and
+    // keeps being written if this connection drops. Reset per attempt.
+    let assistantMessageId: string | null = null;
+    // The reply ended on this connection: a `done` frame, or a final `error` frame.
+    let ended = false;
+    // Set when this connection ends but the reply goes on: finish() starts polling.
+    let handOverReason: PollReason | null = null;
+    let stopTimer: ReturnType<typeof setTimeout> | undefined;
 
     // One place every failure lands, before the stream (HTTP error body) or mid-stream
     // (`error` SSE frame). Branches on `code` only — the copy is for display.
@@ -186,39 +169,62 @@ export function useChat() {
     };
 
     const controller = new AbortController();
-    activeController = controller;
+    const handOver = (reason: PollReason) => {
+      if (handOverReason || ended) return;
+      handOverReason = reason;
+      controller.abort();
+    };
+    const live: LiveTurn = {
+      controller,
+      handOver,
+      awaitStop: () => {
+        clearTimeout(stopTimer);
+        stopTimer = setTimeout(() => handOver('stopping'), STOP_GRACE_MS);
+      },
+      durableId: () => assistantMessageId,
+    };
+    liveTurn = live;
 
-    // 30s timeout on last received token
+    // 30s without a byte. A durable reply is still being written, so read it by polling
+    // instead; anything else is a timeout.
     let lastTokenAt   = Date.now();
     let retryCount    = 0;
     const timeoutId   = setInterval(() => {
-      if (Date.now() - lastTokenAt > STREAM_TIMEOUT_MS) {
-        clearInterval(timeoutId);
-        controller.abort();
-        dispatch(resetStream());
-        reportError('STREAM_TIMEOUT');
-      }
+      if (Date.now() - lastTokenAt <= STREAM_TIMEOUT_MS) return;
+      clearInterval(timeoutId);
+      if (assistantMessageId) { handOver('dropped'); return; }
+      controller.abort();
+      dispatch(resetStream());
+      reportError('STREAM_TIMEOUT');
     }, 1000);
 
-    // The single exit for this turn however it ends: done, error, refusal, Stop, the
-    // idle timeout, or Stop pressed during the silent retry's 2s wait (which used to
-    // skip this entirely and leave the idle timer running into the next stream).
+    // The browser lost the network: the stream won't deliver anything more, and waiting
+    // for the fetch to notice can take a long time. A durable reply goes on regardless.
+    const onOffline = () => { if (assistantMessageId) handOver('dropped'); };
+    window.addEventListener('offline', onOffline);
+
+    // The single exit for this turn however it ends: done, error, refusal, Stop, a dropped
+    // connection, the idle timeout, or Stop pressed during the silent retry's 2s wait.
     const finish = () => {
       clearInterval(timeoutId);
+      clearTimeout(stopTimer);
+      window.removeEventListener('offline', onOffline);
+      if (liveTurn === live) liveTurn = null;
+
+      // The connection ended before the reply did. A durable reply (or, on a server
+      // without durable replies, a stopped one being saved) is read back by polling.
+      const dropped = accepted && !!assistantMessageId && !ended;
+      if (handOverReason || dropped) {
+        startReplyPolling(dispatch, store.getState, {
+          chatId, assistantMessageId, reason: handOverReason ?? 'dropped',
+        });
+        return;
+      }
+
       dispatch(stopStream());
-      if (activeController === controller) activeController = null;
-      const refetch = () => {
-        dispatch(chatApi.util.invalidateTags([{ type: 'Chat', id: chatId }, 'Chat']));
-        // Every turn now costs credits, so the cached balance is stale the
-        // moment a stream ends. Nothing invalidated this tag before, which
-        // left Settings/Billing showing a balance that never moved.
-        dispatch(settingsApi.util.invalidateTags(['Credits']));
-      };
-      if (!controller.signal.aborted) { refetch(); return; }
-      ABORT_SETTLE_MS.forEach((ms) => setTimeout(() => {
-        // A newer stream owns the transcript now; its own finish() refetches.
-        if (!store.getState().streaming.isStreaming) refetch();
-      }, ms));
+      dispatch(chatApi.util.invalidateTags([{ type: 'Chat', id: chatId }, 'Chat']));
+      // Every turn costs credits, so the cached balance is stale the moment a stream ends.
+      dispatch(settingsApi.util.invalidateTags(['Credits']));
     };
 
     const doStream = async () => {
@@ -226,6 +232,8 @@ export function useChat() {
       const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' };
       if (json) headers['Content-Type'] = 'application/json';
 
+      assistantMessageId = null;
+      ended = false;
       let pendingImageAssetId: string | null = null;
       let pendingImageMsgId:   string | null = null;
       // Set when this attempt hands over to the silent PROVIDER_ERROR retry: the
@@ -239,14 +247,21 @@ export function useChat() {
         });
 
         if (!res.ok) {
-          const err: ApiErrorBody = await res.json().catch(() => ({}));
+          const err: ApiErrorBody & { assistant_message_id?: string } = await res.json().catch(() => ({}));
           // Branch on the machine-readable code, never the copy — see web/CLAUDE.md.
+          if (err.code === 'REPLY_IN_PROGRESS') {
+            // This turn (same client_message_id) is still being written from an earlier
+            // attempt whose connection dropped: follow it instead of starting another.
+            assistantMessageId = err.assistant_message_id ?? null;
+            handOverReason = 'dropped';
+            return;
+          }
           if (err.code === 'DUPLICATE_MESSAGE_ID') {
             // This exact turn already landed server-side on an earlier attempt (the
             // PROVIDER_ERROR retry raced a send that actually succeeded, or "Try
             // again" repeated a regenerate that had finished). There is nothing to
             // show and nothing to re-send — just resync the transcript from the
-            // server's copy via the tag invalidation in `finally`.
+            // server's copy via the tag invalidation in finish().
             dispatch(resetStream());
             return;
           }
@@ -285,6 +300,15 @@ export function useChat() {
             try {
               const evt = JSON.parse(raw);
               switch (evt.type) {
+                case 'started': {
+                  // Durable reply (F001): from here a dropped connection is not a failure.
+                  assistantMessageId = evt.assistant_message_id ?? null;
+                  if (!assistantMessageId) break;
+                  dispatch(streamStarted({ chatId, assistantMessageId }));
+                  // Stop was pressed before the reply existed: aim it at the reply now.
+                  if (store.getState().streaming.stopping) void requestStop(dispatch, chatId, assistantMessageId);
+                  break;
+                }
                 case 'token':
                   assistantContent += evt.content ?? '';
                   dispatch(appendToken(evt.content ?? ''));
@@ -299,23 +323,28 @@ export function useChat() {
                   dispatch(updateArtifact({ artifact_id: evt.artifact_id, type: evt.artifact_type, title: evt.title, content: evt.content ?? '' }));
                   break;
                 case 'model_route':
-                  // Only sent when Auto routed this turn, and always before the first
-                  // token — lets the typing indicator show the real model immediately
-                  // instead of a generic "Auto" placeholder for the whole generation.
+                  // G01: sent for every route other than a manual pick, before the first
+                  // token, so the reply names the model that is really answering.
                   dispatch(setRoutedModel({
-                    model:         evt.model,
-                    model_name:    evt.model_name,
-                    colour_hex:    evt.colour_hex,
-                    question_type: evt.question_type,
-                    source:        evt.source,
+                    model:           evt.model,
+                    model_name:      evt.model_name ?? evt.model,
+                    colour_hex:      evt.colour_hex ?? null,
+                    question_type:   evt.question_type ?? null,
+                    source:          evt.source ?? null,
+                    requested_model: evt.requested_model ?? null,
+                    route_reason:    evt.route_reason ?? null,
                   }));
                   break;
                 case 'done': {
-                  const msgId = evt.message_id ?? crypto.randomUUID();
+                  ended = true;
+                  const { streaming } = store.getState();
+                  const routed = streaming.routedModel;
+                  const msgId = evt.message_id ?? assistantMessageId ?? crypto.randomUUID();
                   const assistantMsg: Message = {
                     id: msgId, _id: msgId,
                     chat_id: chatId, role: 'assistant', content: assistantContent,
-                    model: evt.model_used ?? selectedModel, thinking_content: assistantThinking || null,
+                    model: evt.model_used ?? routed?.model ?? selectedModel,
+                    thinking_content: assistantThinking || null,
                     artifacts: [], attachments: [],
                     input_tokens: evt.usage?.input_tokens ?? null,
                     output_tokens: evt.usage?.output_tokens ?? null,
@@ -324,8 +353,12 @@ export function useChat() {
                     image_asset_id: evt.image_asset_id ?? null,
                     image_url: null,
                     routed_from: evt.routed_from ?? null,
-                    question_type: evt.question_type ?? null,
+                    question_type: evt.question_type ?? routed?.question_type ?? null,
                     feedback: null,
+                    status: evt.status ?? (streaming.stopping ? 'stopped' : 'done'),
+                    model_name: evt.model_name ?? routed?.model_name ?? null,
+                    requested_model: evt.requested_model ?? routed?.requested_model ?? null,
+                    route_reason: evt.route_reason ?? routed?.route_reason ?? null,
                   };
                   dispatch(addMessage(assistantMsg));
                   if (evt.image_asset_id) {
@@ -335,26 +368,33 @@ export function useChat() {
                   if (evt.credit_balance != null) {
                     dispatch(updateUser({ credit_balance: evt.credit_balance }));
                   }
+                  turn.onDone?.();
                   break;
                 }
                 case 'error': {
-                  if (evt.code === 'PROVIDER_ERROR' && retryCount < 1) {
+                  if (evt.code === 'PROVIDER_ERROR' && retryCount < 1 && !store.getState().streaming.stopping) {
                     retryCount++;
                     willRetry = true;
+                    ended = true;
                     setTimeout(() => {
                       // Stop pressed during the 2s wait: don't resurrect the stream.
-                      if (controller.signal.aborted) { finish(); return; }
+                      if (controller.signal.aborted || store.getState().streaming.stopping) {
+                        handOverReason = null;
+                        finish();
+                        return;
+                      }
                       lastTokenAt = Date.now();
                       // Drop any partial text from the failed attempt; the resume
                       // regenerates the whole reply.
-                      dispatch(startStream());
+                      dispatch(startStream({ chatId }));
                       doStream();
                     }, 2000);
                     return;
                   }
+                  ended = true;
                   if (evt.code === 'DUPLICATE_MESSAGE_ID') {
                     // Same turn already persisted (see the non-ok branch above) —
-                    // just let `finally` refetch the chat instead of surfacing an error.
+                    // just let finish() refetch the chat instead of surfacing an error.
                     break;
                   }
                   reportError(evt.code ?? 'PROVIDER_ERROR', evt.message, retryAfterSeconds(evt));
@@ -366,7 +406,8 @@ export function useChat() {
         }
       } catch (err: unknown) {
         if ((err as Error).name !== 'AbortError') {
-          reportError('NETWORK_ERROR');
+          // A durable reply is still being written: finish() hands it to polling.
+          if (!assistantMessageId) reportError('NETWORK_ERROR');
         }
       } finally {
         if (!willRetry) finish();
@@ -386,10 +427,12 @@ export function useChat() {
     async (content: string, projectId: string | null = null, files: File[] = [], options: SendOptions = {}) => {
       if (!token) return;
 
-      dispatch(startStream());
+      dispatch(startStream({ chatId: activeChatId }));
       dispatch(setStreamError(null));
 
       let chatId = activeChatId;
+      // F030: the first reply in a chat created by this send gets an automatic title.
+      let newChatTitle: string | null = null;
 
       if (!chatId) {
         try {
@@ -409,7 +452,9 @@ export function useChat() {
           }
           const chat = await res.json();
           chatId = chat.id ?? chat._id;
+          newChatTitle = chat.title ?? content.slice(0, 60);
           dispatch(setActiveChat(chatId));
+          dispatch(setStreamChat(chatId!));
           dispatch(prependChat({ ...chat, id: chatId, _id: chatId }));
           navigate(`/chat/${chatId}`, { replace: true });
         } catch {
@@ -417,6 +462,8 @@ export function useChat() {
           dispatch(showToast({ message: 'Failed to create chat', type: 'error' }));
           return;
         }
+        // Stop pressed while the chat was being created: there is no reply to stop yet.
+        if (!store.getState().streaming.isStreaming) return;
       }
       const turnChatId = chatId!;
 
@@ -467,18 +514,23 @@ export function useChat() {
             fd.append('model', selectedModel);
             fd.append('enable_thinking', '0');
             fd.append('client_message_id', clientMessageId);
+            // Contract phase2.md §1: the reply outlives a dropped connection.
+            fd.append('durable', '1');
             files.forEach((f) => fd.append('files[]', f));
             return { body: fd, json: false };
           }
           return {
             body: JSON.stringify({
               content, model: selectedModel, enable_thinking: false, enable_search: false,
-              client_message_id: clientMessageId,
+              client_message_id: clientMessageId, durable: true,
             }),
             json: true,
           };
         },
         retry: { kind: 'send', content, clientMessageId, persisted: false },
+        onDone: newChatTitle !== null
+          ? () => scheduleTitleRefresh(dispatch, turnChatId, newChatTitle!)
+          : undefined,
       });
     },
     [token, activeChatId, selectedModel, dispatch, navigate, store, runTurn],
@@ -489,7 +541,7 @@ export function useChat() {
    * `PATCH /api/chats/{id}/messages/{userMessageId}`. The API deletes every message
    * after the user message, so the caller confirms first when there are any beyond
    * the reply itself (contract phase1.md §2). Same streaming path as a send: typing
-   * indicator, Stop, the U03 error notice and its "Try again".
+   * indicator, Stop, durable hand-over, the U03 error notice and its "Try again".
    */
   const regenerate = useCallback(async ({ userMessageId, content, clientMessageId }: RegenerateRequest) => {
     const state  = store.getState();
@@ -500,7 +552,7 @@ export function useChat() {
     const hasMore = state.chat.hasMoreMessages;
     const id      = clientMessageId ?? crypto.randomUUID();
 
-    dispatch(startStream());
+    dispatch(startStream({ chatId }));
     dispatch(setStreamError(null));
     // Mirror the server: the old reply and everything after it go, and the new reply
     // streams in under the user message.
@@ -511,12 +563,12 @@ export function useChat() {
       method: 'PATCH',
       url:    `/api/chats/${chatId}/messages/${userMessageId}`,
       makeBody: () => ({
-        body: JSON.stringify({ content, model: selectedModel, client_message_id: id }),
+        body: JSON.stringify({ content, model: selectedModel, client_message_id: id, durable: true }),
         json: true,
       }),
       retry: { kind: 'regenerate', userMessageId, content, clientMessageId: id },
       // A refusal before the stream changes nothing server-side (contract phase1.md
-      // W3/W4), so give the transcript back; the refetch in `finally` confirms it.
+      // W3/W4), so give the transcript back; the refetch in finish() confirms it.
       onRefused: () => {
         if (store.getState().chat.activeChatId === chatId) {
           dispatch(setMessages({ messages: before, has_more: hasMore }));
@@ -533,28 +585,46 @@ export function useChat() {
     return sendMessage(retry.content, projectId, [], { retry });
   }, [regenerate, sendMessage]);
 
-  const stopGeneration = useCallback(() => {
-    const { streaming, chat } = store.getState();
-    activeController?.abort();
-    activeController = null;
-    // Keep what already streamed on screen. The server saves it as the reply once it
-    // notices the abort, and the delayed refetch in finish() swaps in that saved copy.
-    // Without this a stopped regenerate looked like it had deleted the reply outright.
-    if (streaming.isStreaming && chat.activeChatId && (streaming.currentContent || streaming.thinkingContent)) {
-      const id = `partial-${crypto.randomUUID()}`;
-      dispatch(addMessage({
-        id, _id: id, chat_id: chat.activeChatId, role: 'assistant',
-        content: streaming.currentContent,
-        model: streaming.routedModel?.model ?? selectedModel,
-        thinking_content: streaming.thinkingContent || null,
-        artifacts: [], attachments: [],
-        input_tokens: null, output_tokens: null, credits_deducted: null,
-        edited_at: null, is_branch_root: false, created_at: new Date().toISOString(),
-        image_asset_id: null, image_url: null, feedback: null,
-      }));
+  /**
+   * Stop (contract phase2.md §1): ask the server to stop the reply, then let the stream
+   * end with its own `done` (which carries the partial reply, saved as 'stopped'). If it
+   * hasn't within 5s, close the connection and poll until the reply reads 'stopped'.
+   * While polling, the same request stops it and the next poll picks up the result.
+   */
+  const stopGeneration = useCallback(async () => {
+    const { streaming } = store.getState();
+    if (!streaming.isStreaming || streaming.stopping) return;
+    const chatId = streaming.chatId;
+    const live   = streaming.mode === 'live' ? liveTurn : null;
+
+    // Stop while the chat was still being created: nothing exists server-side yet.
+    if (!chatId || (streaming.mode === 'live' && !live)) {
+      dispatch(resetStream());
+      return;
     }
-    dispatch(resetStream());
-  }, [dispatch, store, selectedModel]);
+
+    dispatch(setStopping(true));
+    const accepted = await requestStop(dispatch, chatId, streaming.assistantMessageId);
+
+    if (!live) {
+      if (accepted) pollSoon(dispatch, store.getState);
+      else {
+        dispatch(setStopping(false));
+        dispatch(showToast({ message: "Couldn't stop the reply. Please try again.", type: 'error' }));
+      }
+      return;
+    }
+    if (accepted) { live.awaitStop(); return; }
+    if (live.durableId()) {
+      // The reply keeps going server-side whatever this tab does, so say so.
+      dispatch(setStopping(false));
+      dispatch(showToast({ message: "Couldn't stop the reply. Please try again.", type: 'error' }));
+      return;
+    }
+    // A server without the stop endpoint: closing the connection is how it stops.
+    live.handOver('stopping');
+  }, [dispatch, store]);
 
   return { sendMessage, regenerate, retryTurn, stopGeneration };
 }
+

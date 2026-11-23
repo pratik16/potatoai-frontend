@@ -10,6 +10,11 @@ export interface ChatMeta {
   last_message_at: string | null;
   message_count:   number;
   created_at:      string;
+  /**
+   * F030: true while the automatic-title job hasn't saved a title yet. Absent on
+   * older API builds, which the client treats as "unknown" (see useTitleRefresh).
+   */
+  title_pending?:  boolean;
 }
 
 export interface Message {
@@ -42,9 +47,23 @@ export interface Message {
   question_type?:   string | null;
   /** The caller's own rating of this reply (F005). Absent on older API builds: treat as null. */
   feedback?:        FeedbackVote | null;
+  /**
+   * F001 durable replies (contract phase2.md §1). Absent on a legacy message: read as 'done'.
+   * A 'streaming' reply is never put in the transcript: the streaming slice renders it.
+   */
+  status?:          MessageStatus;
+  /** Set with status 'error': the chat stream code, e.g. PROVIDER_ERROR or STREAM_INTERRUPTED. */
+  error_code?:      string | null;
+  // G01 (contract phase2.md §2): which model answered, and why.
+  model_name?:      string | null;
+  /** What the user picked, including 'auto'. */
+  requested_model?: string | null;
+  route_reason?:    RouteReason | null;
 }
 
 export type FeedbackVote = 'up' | 'down';
+export type MessageStatus = 'streaming' | 'done' | 'stopped' | 'error';
+export type RouteReason = 'manual' | 'auto' | 'vision_swap' | 'fallback';
 
 export interface Attachment {
   filename:      string;
@@ -61,6 +80,8 @@ export interface ChatDetail extends ChatMeta {
   messages:      Message[];
   /** True when older messages exist before the oldest one in this page. */
   has_more:      boolean;
+  /** F001: true while any reply in this chat is still generating. */
+  streaming?:    boolean;
 }
 
 export interface ChatState {
@@ -124,4 +145,33 @@ export interface SendMessageRequest {
   enable_search:      boolean;
   /** Stable id generated once per turn so a retry doesn't re-persist/re-bill it. */
   client_message_id:  string;
+}
+
+/** `POST /api/chats/estimate` body (contract phase2.md §3). */
+export interface CostEstimateRequest {
+  chat_id?:     string;
+  /** A model slug, or 'auto'. */
+  model:        string;
+  content:      string;
+  attachments?: { mime: string; size: number }[];
+  web_search?:  boolean;
+  project_id?:  string;
+}
+
+/** `POST /api/chats/estimate` response. A manual model gives min === max; Auto gives a range. */
+export interface CostEstimate {
+  credits_min:    number;
+  credits_max:    number;
+  is_range:       boolean;
+  model_resolved: string | null;
+  balance:        number;
+  /**
+   * Backend notes §3: true when a send with this input would pass the credit gate (the
+   * real 402), reserve included. Absent on an older API: assume true.
+   */
+  affordable?:    boolean;
+  /** Every number assumes a reply this long (600), the same as the credit gate. */
+  assumed_output_tokens?: number;
+  /** The next free top-up, or null when none is due. */
+  free_topup:     { amount: number; at: string } | null;
 }

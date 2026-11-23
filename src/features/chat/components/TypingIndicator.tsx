@@ -1,52 +1,52 @@
-import { Sparkles } from 'lucide-react';
-import { useAppSelector } from '../../../app/hooks';
-import { MODEL_COLORS, MODEL_NAMES } from '../../../utils/modelConfig';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useAppSelector } from '../../../app/hooks';
 import { ThinkingBlock } from './ThinkingBlock';
+import { ModelAttribution } from './ModelAttribution';
+import { useModelLookup } from '../useModelLookup';
 
+const REMARK_PLUGINS = [remarkGfm];
+
+/** The reply being written: live from the SSE stream, or polled while recovering (F001). */
 export function TypingIndicator({ content, thinking }: { content: string; thinking: string }) {
-  const model = useAppSelector((s) => s.chat.selectedModel);
-  // Set once the `model_route` SSE frame lands — before that (or for a manual
-  // pick) this stays null and we fall back to the selected model, same as before.
-  const routedModel = useAppSelector((s) => s.streaming.routedModel);
+  const selected = useAppSelector((s) => s.chat.selectedModel);
+  // G01: the `model_route` frame (any route but a manual pick), or the polled message's
+  // fields. Until then a manual pick is the model answering; Auto names nobody yet.
+  const routed = useAppSelector((s) => s.streaming.routedModel);
+  const lookup = useModelLookup();
 
-  const avatarColour = routedModel?.colour_hex ?? MODEL_COLORS[model] ?? '#7c3aed';
-  const avatarLetter = (routedModel?.model_name ?? MODEL_NAMES[model] ?? 'AI')[0];
+  const model  = routed?.model ?? (selected === 'auto' ? null : selected);
+  const info   = lookup(model);
+  const colour = routed?.colour_hex ?? info?.colour ?? '#7c3aed';
+  const letter = (routed?.model_name ?? info?.name ?? 'AI')[0];
 
   return (
-    <div className="group mb-6 flex gap-3">
+    <div className="group mb-6 flex gap-3" data-testid="live-reply">
       <div
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-        style={{ backgroundColor: avatarColour }}
+        style={{ backgroundColor: colour }}
+        aria-hidden="true"
       >
-        {avatarLetter}
+        {letter}
       </div>
 
       <div className="max-w-[75%]">
-        {routedModel && (
-          <div className="mb-1 flex items-center gap-2">
-            <span className="text-xs font-medium" style={{ color: routedModel.colour_hex }}>
-              PotatoChat
-            </span>
-            <span className="rounded bg-surface-3 px-1.5 py-0.5 text-xs text-gray-400">
-              {routedModel.model_name}
-            </span>
-            <span className="flex items-center gap-1 rounded bg-potato-500/10 px-1.5 py-0.5 text-xs text-potato-500">
-              <Sparkles className="h-3 w-3" />
-              Auto
-            </span>
-          </div>
-        )}
+        <ModelAttribution
+          model={model}
+          modelName={routed?.model_name}
+          requestedModel={routed ? (routed.requested_model ?? (routed.route_reason ? null : 'auto')) : selected}
+          routeReason={routed?.route_reason ?? null}
+          questionType={routed?.question_type}
+        />
 
         {thinking && <ThinkingBlock content={thinking} />}
 
         {content ? (
           <div className="prose prose-invert prose-sm max-w-none">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={REMARK_PLUGINS}>{content}</ReactMarkdown>
           </div>
         ) : (
-          <div className="flex items-center gap-1 py-2">
+          <div className="flex items-center gap-1 py-2" aria-label="Writing a reply" role="img">
             {[0, 1, 2].map((i) => (
               <span
                 key={i}

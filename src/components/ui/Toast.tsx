@@ -23,6 +23,9 @@ export function Toast({ message, type }: ToastProps) {
 
   return (
     <div
+      data-testid="toast"
+      data-type={type}
+      aria-live="polite"
       className={clsx(
         'fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm shadow-xl',
         type === 'success' && 'border-green-700 bg-green-900/80 text-green-200',
@@ -30,10 +33,10 @@ export function Toast({ message, type }: ToastProps) {
         type === 'info'    && 'border-surface-3 bg-surface-1 text-white',
       )}
     >
-      <Icon className="h-4 w-4 shrink-0" />
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>{message}</span>
-      <button onClick={() => dispatch(clearToast())} className="ml-2 opacity-60 hover:opacity-100">
-        <X className="h-3.5 w-3.5" />
+      <button type="button" onClick={() => dispatch(clearToast())} aria-label="Dismiss" className="ml-2 opacity-60 hover:opacity-100">
+        <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </div>
   );

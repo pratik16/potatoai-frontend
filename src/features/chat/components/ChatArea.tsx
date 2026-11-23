@@ -23,6 +23,10 @@ export function ChatArea() {
   const isStreaming    = useAppSelector((s) => s.streaming.isStreaming);
   const current         = useAppSelector((s) => s.streaming.currentContent);
   const thinking         = useAppSelector((s) => s.streaming.thinkingContent);
+  const streamChatId     = useAppSelector((s) => s.streaming.chatId);
+  const activeChatId     = useAppSelector((s) => s.chat.activeChatId);
+  // The reply being written belongs to one chat; don't draw it under another one.
+  const showLiveReply    = isStreaming && (!streamChatId || streamChatId === activeChatId);
 
   // Per row: the user message a reply answers (the regenerate PATCH target) and how
   // many messages follow the reply. Recomputed only when the transcript changes, not
@@ -149,7 +153,7 @@ export function ChatArea() {
           })}
         </div>
 
-        {isStreaming && (
+        {showLiveReply && (
           <TypingIndicator content={current} thinking={thinking} />
         )}
       </div>
