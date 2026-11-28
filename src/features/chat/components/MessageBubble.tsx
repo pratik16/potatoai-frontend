@@ -1,4 +1,5 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
+import { Paperclip } from 'lucide-react';
 import { clsx } from 'clsx';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -11,14 +12,36 @@ import { ModelAttribution } from './ModelAttribution';
 import { useModelLookup } from '../useModelLookup';
 import { ThinkingBlock } from './ThinkingBlock';
 import { MessageActions, type RegenerateTarget } from './MessageActions';
+import { UserMessageActions } from './UserMessageActions';
+import { MessageEditor } from './MessageEditor';
+import { useBranch } from '../useBranch';
 
 // Module-level so ReactMarkdown sees stable plugin arrays between renders.
 const REMARK_PLUGINS = [remarkGfm, remarkMath];
 const REHYPE_KATEX   = [[rehypeKatex, { throwOnError: false }]] as NonNullable<React.ComponentProps<typeof ReactMarkdown>['rehypePlugins']>;
 const REHYPE_NONE: NonNullable<React.ComponentProps<typeof ReactMarkdown>['rehypePlugins']> = [];
 
+/**
+ * A shared chat (contract phase3.md §3) lists attachments by name and type only, with no
+ * file URL: show those as labels instead of broken images.
+ */
+function AttachmentNames({ attachments }: { attachments: Attachment[] }) {
+  const named = attachments.filter((a) => !a.s3_url);
+  if (!named.length) return null;
+  return (
+    <ul className="mb-2 flex flex-wrap justify-end gap-2" aria-label="Attachments">
+      {named.map((a, i) => (
+        <li key={i} className="flex max-w-full items-center gap-1.5 rounded-lg border border-surface-3 bg-surface-1 px-2.5 py-1 text-xs text-gray-400">
+          <Paperclip className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="truncate">{a.filename}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function AttachmentImages({ attachments }: { attachments: Attachment[] }) {
-  const images = attachments.filter((a) => a.mime_type?.startsWith('image/'));
+  const images = attachments.filter((a) => a.mime_type?.startsWith('image/') && a.s3_url);
   if (!images.length) return null;
   return (
     <div className="mb-2 flex flex-wrap gap-2">
@@ -57,6 +80,10 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
   const isUser = message.role === 'user';
   const lookup = useModelLookup();
   const answered = lookup(message.model);
+  // F006: Edit opens the text inline; saving sends it into a new branch chat.
+  const [editing, setEditing] = useState(false);
+  const { editAndSend } = useBranch();
+  const msgId = message._id ?? message.id;
 
   return (
     <div data-message-role={message.role} className={clsx('group mb-6 flex gap-3', isUser && 'flex-row-reverse')}>
@@ -72,7 +99,7 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
         </div>
       )}
 
-      <div className="max-w-[75%]">
+      <div className={clsx(editing ? 'w-full max-w-[90%] sm:max-w-[75%]' : 'max-w-[75%]', 'min-w-0')}>
         {!isUser && (
           <ModelAttribution
             model={message.model}
@@ -88,10 +115,22 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
 
         {/* Uploaded image attachments */}
         {message.attachments && message.attachments.length > 0 && (
-          <AttachmentImages attachments={message.attachments} />
+          <>
+            <AttachmentImages attachments={message.attachments} />
+            <AttachmentNames attachments={message.attachments} />
+          </>
         )}
 
-        {(isUser || message.content?.trim()) && (
+        {isUser && editing && (
+          <MessageEditor
+            initial={message.content}
+            hasAttachments={(message.attachments?.length ?? 0) > 0}
+            onCancel={() => setEditing(false)}
+            onSubmit={(content) => editAndSend(msgId, content)}
+          />
+        )}
+
+        {(isUser || message.content?.trim()) && !(isUser && editing) && (
           <div className={clsx(isUser ? 'rounded-2xl bg-surface-2 px-4 py-3 text-sm text-white' : 'prose prose-invert prose-sm max-w-none')}>
             {isUser ? (
               <span className="whitespace-pre-wrap">{message.content}</span>
@@ -130,6 +169,7 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
         )}
 
         {!isUser && <MessageActions message={message} regenerate={regenerate} readOnly={readOnly} />}
+        {isUser && !readOnly && !editing && <UserMessageActions message={message} onEdit={() => setEditing(true)} />}
       </div>
     </div>
   );

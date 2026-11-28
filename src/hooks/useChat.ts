@@ -87,6 +87,11 @@ let liveTurn: LiveTurn | null = null;
 export interface SendOptions {
   /** Re-run an earlier send that failed (from the error notice), instead of starting a new turn. */
   retry?: Extract<StreamRetry, { kind: 'send' }>;
+  /**
+   * Send into this existing chat rather than the active one. Used right after an Edit
+   * (F006) opens its new branch chat, before the active-chat selector has caught up.
+   */
+  chatId?: string;
 }
 
 export interface RegenerateRequest {
@@ -427,10 +432,10 @@ export function useChat() {
     async (content: string, projectId: string | null = null, files: File[] = [], options: SendOptions = {}) => {
       if (!token) return;
 
-      dispatch(startStream({ chatId: activeChatId }));
+      let chatId = options.chatId ?? activeChatId;
+      dispatch(startStream({ chatId }));
       dispatch(setStreamError(null));
 
-      let chatId = activeChatId;
       // F030: the first reply in a chat created by this send gets an automatic title.
       let newChatTitle: string | null = null;
 

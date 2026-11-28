@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from 'react-redux';
 import type { RootState } from '../app/store';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
@@ -9,7 +9,8 @@ import { ChatTopBar } from '../features/chat/components/ChatTopBar';
 import { ChatArea } from '../features/chat/components/ChatArea';
 import { MessageInput } from '../features/chat/components/MessageInput';
 import { Spinner } from '../components/ui/Spinner';
-import { pollImageAsset } from '../hooks/useChat';
+import { pollImageAsset, useChat } from '../hooks/useChat';
+import type { SendOnOpen } from '../features/chat/useBranch';
 import { isPollingChat, startReplyPolling, stopReplyPolling, wasSettled } from '../features/chat/replyPolling';
 import { resetStream } from '../features/chat/streamingSlice';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -19,6 +20,10 @@ export default function ChatPage() {
   const dispatch   = useAppDispatch();
   const token      = useAppSelector((s) => s.auth.token);
   const store      = useStore<RootState>();
+  const location   = useLocation();
+  const navigate   = useNavigate();
+  const { sendMessage } = useChat();
+  const sentOnOpen = useRef<string | null>(null);
 
   const { data, isLoading } = useGetChatQuery({ id: chatId! }, { skip: !chatId });
 
@@ -50,6 +55,18 @@ export default function ChatPage() {
     return () => { dispatch(setActiveChat(null)); };
   }, [data, token, dispatch, store]);
 
+  // F006 Edit: the branch chat opens with the edited text in router state. Send it once,
+  // after the copied transcript is on screen, then drop it from history so a reload or
+  // Back never sends it again.
+  const sendOnOpen = (location.state as { sendOnOpen?: SendOnOpen } | null)?.sendOnOpen;
+  useEffect(() => {
+    if (!sendOnOpen || !data || !chatId || (data.id ?? data._id) !== chatId) return;
+    if (sentOnOpen.current === sendOnOpen.id) return;
+    sentOnOpen.current = sendOnOpen.id;
+    navigate(location.pathname, { replace: true, state: null });
+    void sendMessage(sendOnOpen.content, data.project_id ?? null, [], { chatId });
+  }, [sendOnOpen, data, chatId, navigate, location.pathname, sendMessage]);
+
   // Leaving a chat whose reply is being polled: stop following it. The reply keeps being
   // written server-side, and opening the chat again picks it back up. (A live stream in
   // this tab is left alone, as before.)
@@ -70,7 +87,7 @@ export default function ChatPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <ChatTopBar title={data?.title ?? 'Chat'} />
+      <ChatTopBar title={data?.title ?? 'Chat'} chat={data} />
       <ChatArea />
       <MessageInput />
     </div>

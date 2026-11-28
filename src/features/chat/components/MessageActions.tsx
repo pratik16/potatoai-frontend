@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { clsx } from 'clsx';
-import { Copy, ThumbsUp, ThumbsDown, RotateCcw } from 'lucide-react';
+import { Copy, ThumbsUp, ThumbsDown, RotateCcw, GitBranch } from 'lucide-react';
 import { showToast } from '../../../app/uiSlice';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
@@ -8,6 +8,7 @@ import { useChat, isServerMessageId } from '../../../hooks/useChat';
 import { updateMessageById } from '../chatSlice';
 import { useSubmitFeedbackMutation } from '../chatApi';
 import type { FeedbackVote, Message } from '../../../types/chat.types';
+import { useBranch } from '../useBranch';
 
 /** What Regenerate needs about this reply's place in the transcript (computed by ChatArea). */
 export interface RegenerateTarget {
@@ -26,7 +27,7 @@ interface MessageActionsProps {
 }
 
 // h-7/w-7 for a mouse; 44px targets on touch screens (U01). The ring shows keyboard focus.
-const iconButton =
+export const iconButton =
   'inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors ' +
   'hover:bg-surface-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 ' +
   'aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent ' +
@@ -48,6 +49,7 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
   const [submitFeedback] = useSubmitFeedbackMutation();
   const { regenerate: runRegenerate } = useChat();
 
+  const { branchFrom, isBranching } = useBranch();
   const [votePending, setVotePending] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -87,6 +89,10 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
   const regenTitle     = isStreaming
     ? 'Wait for the current reply to finish'
     : !regenSynced ? 'Saving this reply…' : 'Regenerate reply';
+
+  // F006: any settled message can start a new chat. A reply still being written can't.
+  const canBranch     = !readOnly && !!chatId && isServerMessageId(msgId);
+  const branchBlocked = isStreaming || isBranching || message.status === 'streaming';
 
   const startRegenerate = () => {
     if (!regenerate || regenBlocked) return;
@@ -155,6 +161,20 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
           className={iconButton}
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      )}
+
+      {canBranch && (
+        <button
+          type="button"
+          onClick={() => { if (!branchBlocked) void branchFrom(msgId); }}
+          aria-label="Branch from here"
+          title={isStreaming ? 'Wait for the current reply to finish' : 'Branch from here: a new chat with everything up to this reply'}
+          aria-disabled={branchBlocked || undefined}
+          aria-busy={isBranching || undefined}
+          className={iconButton}
+        >
+          <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       )}
 
