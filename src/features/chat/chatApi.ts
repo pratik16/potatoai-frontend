@@ -1,5 +1,8 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
-import type { ChatMeta, ChatDetail, FeedbackVote, CostEstimate, CostEstimateRequest } from '../../types/chat.types';
+import type {
+  ChatMeta, ChatDetail, FeedbackVote, CostEstimate, CostEstimateRequest, ShareResponse,
+  ChatShareInfo, BranchRequest, BranchResponse,
+} from '../../types/chat.types';
 import type { AiModel } from '../../types/model.types';
 import { baseQueryWithReauth } from '../../utils/baseQuery';
 
@@ -11,7 +14,7 @@ interface PaginatedChats {
 export const chatApi = createApi({
   reducerPath: 'chatApi',
   baseQuery:   baseQueryWithReauth,
-  tagTypes: ['Chat', 'Messages', 'Models'],
+  tagTypes: ['Chat', 'Messages', 'Models', 'Share'],
   endpoints: (builder) => ({
     getChats: builder.query<ChatMeta[], { page?: number; per_page?: number; search?: string; starred?: boolean; project_id?: string } | void>({
       query: (params) => {
@@ -53,15 +56,54 @@ export const chatApi = createApi({
       query: (id) => ({ url: `/chats/${id}/star`, method: 'PATCH' }),
       invalidatesTags: ['Chat'],
     }),
-    createShare: builder.mutation<{ share_url: string; token: string; expires_at: string | null }, string>({
-      query: (id) => ({ url: `/chats/${id}/share`, method: 'GET' }),
+    /**
+     * The chat's share link, read on its own (A16): `GET /chats/{id}` with one message.
+     * The share dialog uses it from the sidebar, where no transcript is loaded.
+     */
+    getChatShare: builder.query<ChatShareInfo | null, string>({
+      query: (id) => `/chats/${id}?limit=1`,
+      transformResponse: (r: ChatDetail) => r.share ?? null,
+      providesTags: (_r, _e, id) => [{ type: 'Share', id }],
     }),
-    revokeShare: builder.mutation<void, string>({
+    /**
+     * Creates the link, or updates its snapshot to now with the same token (contract
+     * phase3.md §3). POST: the GET alias stays only for the legacy app.
+     */
+    createShare: builder.mutation<ShareResponse, string>({
+      query: (id) => ({ url: `/chats/${id}/share`, method: 'POST' }),
+      async onQueryStarted(id, { dispatch, queryFulfilled }) {
+        const { data } = await queryFulfilled;
+        const share: ChatShareInfo = { token: data.token, share_url: data.share_url, updated_at: data.updated_at };
+        dispatch(chatApi.util.upsertQueryData('getChatShare', id, share));
+        // Patch the open transcript in place: a refetch would reset the chat mid-reply.
+        dispatch(chatApi.util.updateQueryData('getChat', { id }, (draft) => { draft.share = share; }));
+      },
+    }),
+    revokeShare: builder.mutation<{ revoked: boolean }, string>({
       query: (id) => ({ url: `/chats/${id}/share`, method: 'DELETE' }),
+      async onQueryStarted(id, { dispatch, queryFulfilled }) {
+        await queryFulfilled;
+        dispatch(chatApi.util.upsertQueryData('getChatShare', id, null));
+        dispatch(chatApi.util.updateQueryData('getChat', { id }, (draft) => { draft.share = null; draft.share_token = null; }));
+      },
     }),
-    moveChat: builder.mutation<void, { id: string; project_id: string | null }>({
+    /** F010: 404 PROJECT_NOT_FOUND when the project isn't the caller's. Returns the chat. */
+    moveChat: builder.mutation<ChatMeta, { id: string; project_id: string | null }>({
       query: ({ id, project_id }) => ({ url: `/chats/${id}/move`, method: 'PATCH', body: { project_id } }),
-      invalidatesTags: ['Chat'],
+      invalidatesTags: [{ type: 'Chat', id: 'LIST' }],
+      async onQueryStarted({ id, project_id }, { dispatch, queryFulfilled }) {
+        await queryFulfilled;
+        dispatch(chatApi.util.updateQueryData('getChat', { id }, (draft) => { draft.project_id = project_id; }));
+      },
+    }),
+    /**
+     * F006: copies the chat up to a message into a new chat (`branch`), or up to just
+     * before a user message (`edit`, the client then sends the edited text). 201.
+     * Errors: 404 NOT_FOUND, 422 BRANCH_INVALID_MESSAGE.
+     */
+    branchChat: builder.mutation<BranchResponse, BranchRequest>({
+      query: ({ chatId, ...body }) => ({ url: `/chats/${chatId}/branch`, method: 'POST', body }),
+      invalidatesTags: [{ type: 'Chat', id: 'LIST' }],
     }),
     /**
      * Rates a reply (F005). `vote: null` clears the caller's rating. No tag is
@@ -112,9 +154,11 @@ export const {
   useUpdateChatMutation,
   useDeleteChatMutation,
   useToggleStarMutation,
+  useGetChatShareQuery,
   useCreateShareMutation,
   useRevokeShareMutation,
   useMoveChatMutation,
+  useBranchChatMutation,
   useSubmitFeedbackMutation,
   useStopReplyMutation,
   useEstimateCostMutation,

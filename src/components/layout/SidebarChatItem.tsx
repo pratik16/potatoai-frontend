@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MoreHorizontal, Star, Pencil, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Star, Pencil, Trash2, Share2, FolderInput } from 'lucide-react';
 import { clsx } from 'clsx';
 import type { ChatMeta } from '../../types/chat.types';
 import { MODEL_COLORS } from '../../utils/modelConfig';
@@ -8,6 +8,8 @@ import { useUpdateChatMutation, useDeleteChatMutation, useToggleStarMutation } f
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { setActiveChat, clearMessages } from '../../features/chat/chatSlice';
 import { showToast } from '../../app/uiSlice';
+import { ShareChatDialog } from '../../features/chat/components/ShareChatDialog';
+import { MoveToProjectDialog } from '../../features/chat/components/MoveToProjectDialog';
 
 interface Props { chat: ChatMeta; active: boolean; }
 
@@ -20,6 +22,8 @@ export function SidebarChatItem({ chat, active }: Props) {
   const [menuOpen,   setMenuOpen]   = useState(false);
   const [renaming,   setRenaming]   = useState(false);
   const [title,      setTitle]      = useState(chat.title || 'New chat');
+  const [shareOpen,  setShareOpen]  = useState(false);
+  const [moveOpen,   setMoveOpen]   = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -114,7 +118,7 @@ export function SidebarChatItem({ chat, active }: Props) {
         </button>
 
         {menuOpen && (
-          <div className="absolute right-0 top-7 z-50 w-40 rounded-lg border border-surface-3 bg-surface-1 py-1 shadow-xl">
+          <div className="absolute right-0 top-7 z-50 w-44 rounded-lg border border-surface-3 bg-surface-1 py-1 shadow-xl">
             <button
               onClick={() => { setMenuOpen(false); setRenaming(true); }}
               className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-gray-300 hover:bg-surface-2"
@@ -126,6 +130,18 @@ export function SidebarChatItem({ chat, active }: Props) {
               className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-gray-300 hover:bg-surface-2"
             >
               <Star className="h-3 w-3" /> {chat.starred ? 'Unstar' : 'Star'}
+            </button>
+            <button
+              onClick={() => { setMenuOpen(false); setShareOpen(true); }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-gray-300 hover:bg-surface-2"
+            >
+              <Share2 className="h-3 w-3" aria-hidden="true" /> Share…
+            </button>
+            <button
+              onClick={() => { setMenuOpen(false); setMoveOpen(true); }}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-gray-300 hover:bg-surface-2"
+            >
+              <FolderInput className="h-3 w-3" aria-hidden="true" /> Move to project…
             </button>
             <div className="my-1 border-t border-surface-3" />
             <button
@@ -139,6 +155,11 @@ export function SidebarChatItem({ chat, active }: Props) {
       </div>
 
       <div className="mr-2 h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+
+      {shareOpen && <ShareChatDialog open onClose={() => setShareOpen(false)} chatId={chatId} />}
+      {moveOpen && (
+        <MoveToProjectDialog open onClose={() => setMoveOpen(false)} chatId={chatId} currentProjectId={chat.project_id} />
+      )}
     </div>
   );
 }

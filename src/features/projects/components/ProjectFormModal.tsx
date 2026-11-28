@@ -42,9 +42,11 @@ interface Props {
   onClose:  () => void;
   project?: Project | null;
   onSaved?: (project: Project) => void;
+  /** Open the new project's page after creating it (default). Move to project (F010) stays put. */
+  navigateOnCreate?: boolean;
 }
 
-export function ProjectFormModal({ open, onClose, project, onSaved }: Props) {
+export function ProjectFormModal({ open, onClose, project, onSaved, navigateOnCreate = true }: Props) {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const isEdit   = Boolean(project);
@@ -109,8 +111,7 @@ export function ProjectFormModal({ open, onClose, project, onSaved }: Props) {
         dispatch(showToast({ message: 'Project created', type: 'success' }));
         onSaved?.(saved);
         onClose();
-        const id = saved.id ?? saved._id;
-        navigate(`/projects/${id}`);
+        if (navigateOnCreate) navigate(`/projects/${saved.id ?? saved._id}`);
       }
     } catch (err: unknown) {
       const data = (err as { data?: { message?: string; upgrade_url?: string } })?.data;

@@ -15,6 +15,8 @@ export interface ChatMeta {
    * older API builds, which the client treats as "unknown" (see useTitleRefresh).
    */
   title_pending?:  boolean;
+  /** F006 (contract phase3.md §5): set on a chat made by Branch or Edit. */
+  branched_from?:  { chat_id: string; message_id: string } | null;
 }
 
 export interface Message {
@@ -74,9 +76,36 @@ export interface Attachment {
   extracted_text?: string | null;
 }
 
+/** The chat's active share link (A16, contract phase3.md §3). */
+export interface ChatShareInfo {
+  token:      string;
+  share_url:  string;
+  /** The snapshot cutoff: the link shows messages up to this time. */
+  updated_at: string;
+}
+
+/** `POST /api/chats/{id}/share`: creates the link, or moves its snapshot to now (same token). */
+export interface ShareResponse extends ChatShareInfo {
+  created_at:    string;
+  message_count: number;
+}
+
+/** `POST /api/chats/{id}/branch` (F006, contract phase3.md §5). */
+export interface BranchRequest {
+  chatId:          string;
+  from_message_id: string;
+  mode:            'branch' | 'edit';
+}
+export interface BranchResponse {
+  chat:            ChatMeta;
+  messages_copied: number;
+}
+
 export interface ChatDetail extends ChatMeta {
   system_prompt: string | null;
   share_token:   string | null;
+  /** Phase 3 §3. Absent on an older API: read as unknown, the share dialog asks for it. */
+  share?:        ChatShareInfo | null;
   messages:      Message[];
   /** True when older messages exist before the oldest one in this page. */
   has_more:      boolean;
