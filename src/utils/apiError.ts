@@ -14,11 +14,25 @@ export interface ApiErrorBody {
   retry_after_seconds?: number;
   /** 429s from the generic RateLimiter middleware use this older key for the same thing. */
   retry_after?: number;
+  /** 403 TWO_FACTOR_REQUIRED (phase 3 §1): the token for `POST /auth/2fa/challenge`. */
+  challenge_token?: string;
+  /** Seconds the challenge token stays valid. */
+  expires_in?: number;
+  /** 422 TWO_FACTOR_INVALID_CODE on the sign-in challenge. */
+  attempts_left?: number;
+  /** 429 EXPORT_RECENTLY_REQUESTED: the export that is already running or ready. */
+  export_id?: string;
 }
 
 export interface ApiError {
   status?: number;
   data?:   ApiErrorBody;
+}
+
+/** RTK Query's "the request never got an HTTP answer" (offline, DNS, CORS, aborted). */
+export function isNetworkError(err: unknown): boolean {
+  const status = (err as { status?: unknown } | null)?.status;
+  return status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR';
 }
 
 export function asApiError(err: unknown): ApiError {

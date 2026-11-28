@@ -8,6 +8,8 @@ import { setCredentials } from '../../features/auth/authSlice';
 import { useAppDispatch } from '../../app/hooks';
 import { startGithubOAuth } from '../../utils/githubOAuth';
 import type { AuthResponse } from '../../types/auth.types';
+import { apiErrorMessage, asApiError } from '../../utils/apiError';
+import { goToTwoFactorChallenge, isTwoFactorRequired } from '../../features/auth/twoFactor';
 
 interface SocialAuthButtonsProps {
   onError?: (message: string) => void;
@@ -46,11 +48,16 @@ export function SocialAuthButtons({ onError }: SocialAuthButtonsProps) {
         const result = await socialGoogle({ id_token: credential }).unwrap();
         finishLogin(result);
       } catch (err: unknown) {
-        const e = err as { data?: { message?: string; detail?: string } };
-        reportError(e.data?.message ?? e.data?.detail ?? 'Google sign-in failed');
+        const { status, data } = asApiError(err);
+        // Phase 3 §1: the account has 2FA on. Finish on the challenge screen.
+        if (isTwoFactorRequired(status, data)) {
+          goToTwoFactorChallenge(navigate, data!, 'google');
+          return;
+        }
+        reportError(apiErrorMessage(err, 'Google sign-in failed'));
       }
     },
-    [socialGoogle, finishLogin, reportError],
+    [socialGoogle, finishLogin, reportError, navigate],
   );
 
   useEffect(() => {

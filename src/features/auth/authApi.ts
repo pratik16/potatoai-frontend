@@ -1,5 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
-import type { AuthResponse, LoginRequest, RegisterRequest, User } from '../../types/auth.types';
+import type { AuthResponse, LoginRequest, RegisterRequest, TwoFactorChallengeRequest, User } from '../../types/auth.types';
 import { baseQueryWithReauth } from '../../utils/baseQuery';
 
 export interface AuthConfigResponse {
@@ -29,6 +29,14 @@ export const authApi = createApi({
     socialGithub: builder.mutation<AuthResponse & { is_new_user: boolean }, { code: string; state: string }>({
       query: (body) => ({ url: '/auth/social/github', method: 'POST', body }),
     }),
+    /**
+     * Second step of a sign-in that answered 403 TWO_FACTOR_REQUIRED (contract phase3.md §1).
+     * Same success body as the original sign-in path. 422 TWO_FACTOR_INVALID_CODE (with
+     * `attempts_left`), 410 TWO_FACTOR_CHALLENGE_EXPIRED, 429 TOO_MANY_ATTEMPTS.
+     */
+    twoFactorChallenge: builder.mutation<AuthResponse, TwoFactorChallengeRequest>({
+      query: (body) => ({ url: '/auth/2fa/challenge', method: 'POST', body }),
+    }),
     me: builder.query<User, void>({
       query: () => '/auth/me',
       providesTags: ['User'],
@@ -57,6 +65,7 @@ export const {
   useRegisterMutation,
   useSocialGoogleMutation,
   useSocialGithubMutation,
+  useTwoFactorChallengeMutation,
   useMeQuery,
   useLogoutMutation,
   useForgotPasswordMutation,

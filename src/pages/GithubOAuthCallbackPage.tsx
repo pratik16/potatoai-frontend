@@ -10,6 +10,8 @@ import {
   tryAcquireGithubExchangeLock,
 } from '../utils/githubOAuth';
 import { Spinner } from '../components/ui/Spinner';
+import { apiErrorMessage, asApiError } from '../utils/apiError';
+import { goToTwoFactorChallenge, isTwoFactorRequired } from '../features/auth/twoFactor';
 
 const ANDROID_STATE_PREFIX = 'android.';
 const ANDROID_PACKAGE = 'com.potatoaihub.chat';
@@ -80,8 +82,14 @@ export default function GithubOAuthCallbackPage() {
         dispatch(setCredentials(result));
         navigate('/chat/new', { replace: true });
       } catch (err: unknown) {
-        const e = err as { data?: { message?: string; detail?: string } };
-        setError(e.data?.message ?? e.data?.detail ?? 'GitHub sign-in failed');
+        const { status, data } = asApiError(err);
+        // Phase 3 §1: the GitHub code is spent either way; the challenge finishes sign-in.
+        if (isTwoFactorRequired(status, data)) {
+          clearGithubOAuthState();
+          goToTwoFactorChallenge(navigate, data!, 'github');
+          return;
+        }
+        setError(apiErrorMessage(err, 'GitHub sign-in failed'));
       } finally {
         releaseGithubExchangeLock(code);
       }

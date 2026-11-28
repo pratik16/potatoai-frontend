@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import { clsx } from 'clsx';
 import type { InputHTMLAttributes } from 'react';
 
@@ -7,7 +8,10 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   leftIcon?: React.ReactNode;
 }
 
-export function Input({ label, error, leftIcon, className, id, ...props }: InputProps) {
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
+  { label, error, leftIcon, className, id, ...props },
+  ref,
+) {
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
@@ -20,7 +24,9 @@ export function Input({ label, error, leftIcon, className, id, ...props }: Input
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">{leftIcon}</span>
         )}
         <input
+          ref={ref}
           id={id}
+          aria-describedby={error && id ? `${id}-error` : props['aria-describedby']}
           {...props}
           className={clsx(
             'w-full rounded-lg border border-surface-3 bg-surface-2 px-3 py-2.5 text-sm text-white placeholder-gray-500 transition-colors focus:border-potato-500 focus:outline-none',
@@ -30,7 +36,7 @@ export function Input({ label, error, leftIcon, className, id, ...props }: Input
           )}
         />
       </div>
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p id={id ? `${id}-error` : undefined} className="text-xs text-red-400">{error}</p>}
     </div>
   );
-}
+});

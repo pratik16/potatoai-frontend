@@ -14,26 +14,32 @@ import { apiErrorMessage, apiFieldErrors, asApiError } from '../utils/apiError';
 import { useAuthThrottle } from '../features/auth/useAuthThrottle';
 import { ThrottleNotice } from '../features/auth/components/ThrottleNotice';
 import { goToVerifyEmail, isEmailNotVerified } from '../features/auth/verification';
+import { goToTwoFactorChallenge, isTwoFactorRequired } from '../features/auth/twoFactor';
 
 export default function LoginPage() {
   const dispatch    = useAppDispatch();
   const navigate    = useNavigate();
   const [searchParams] = useSearchParams();
   const sessionExpired = searchParams.get('session_expired') === '1';
+  const accountDeleted = searchParams.get('account_deleted') === '1';
   const [login, { isLoading }] = useLoginMutation();
 
   // There is no "remember me" box; without it the backend issues a 1-day token and
   // returning users land on "session expired". Match Android and Google: 30 days.
   const [form, setForm]   = useState({ email: '', password: '', remember_me: true });
   const [error, setError] = useState(sessionExpired ? 'Your session has expired. Please log in again.' : '');
+  // Shown once after Settings > Your data > Delete account (contract phase3.md §2).
+  const [notice] = useState(accountDeleted
+    ? 'Your account is being deleted. You have been signed out everywhere.'
+    : '');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const { isThrottled, secondsLeft, catchThrottle } = useAuthThrottle();
 
   useEffect(() => {
-    if (sessionExpired) {
+    if (sessionExpired || accountDeleted) {
       navigate('/login', { replace: true });
     }
-  }, [navigate, sessionExpired]);
+  }, [navigate, sessionExpired, accountDeleted]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,6 +54,12 @@ export default function LoginPage() {
 
       const anyErr  = asApiError(err);
       const message = apiErrorMessage(err, 'Login failed');
+
+      // Phase 3 §1: 2FA on → no token yet, a challenge to finish on the next screen.
+      if (isTwoFactorRequired(anyErr.status, anyErr.data)) {
+        goToTwoFactorChallenge(navigate, anyErr.data!, 'password', form.email);
+        return;
+      }
 
       // Unchanged by phase0b (contract §2): 403 EMAIL_NOT_VERIFIED → verify screen.
       if (isEmailNotVerified(anyErr.status, anyErr.data)) {
@@ -80,6 +92,12 @@ export default function LoginPage() {
 
           <h1 className="mb-1 text-2xl font-bold text-white">Welcome back</h1>
           <p className="mb-8 text-sm text-gray-400">Sign in to your account to continue.</p>
+
+          {notice && (
+            <p role="status" data-testid="login-notice" className="mb-6 rounded-lg border border-surface-3 bg-surface-1 px-4 py-3 text-sm text-gray-300">
+              {notice}
+            </p>
+          )}
 
           <SocialAuthButtons onError={setError} />
 
@@ -133,6 +151,8 @@ export default function LoginPage() {
           </p>
           <p className="mt-3 text-center text-xs text-gray-600">
             <Link to="/privacy" className="hover:text-gray-400">Privacy Policy</Link>
+            <span aria-hidden="true"> · </span>
+            <Link to="/data" className="hover:text-gray-400">Your data</Link>
           </p>
         </div>
       </div>

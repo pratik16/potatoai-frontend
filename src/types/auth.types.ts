@@ -22,6 +22,8 @@ export interface User {
   email_notifications: boolean;
   low_credit_alerts:   boolean;
   two_factor_enabled:  boolean;
+  /** A14 (contract phase3.md §1): unused recovery codes. Only on `GET /user/settings`. */
+  two_factor_recovery_codes_left?: number;
   credit_balance:      number;
   email_verified_at:   string | null;
   /**
@@ -70,13 +72,67 @@ export interface AuthResponse {
   requires_verification?: boolean;
 }
 
+/**
+ * One signed-in device (contract phase3.md §1, Sessions). Normalised by
+ * `normalizeSession` in settingsApi: the pre-phase-3 API sends `device_name` /
+ * `ip_address` / `is_current`, the contract names `ip` and `current`.
+ */
 export interface ActiveSession {
-  id:             number;
+  id:             number | string;
   device_name:    string;
-  ip_address:     string;
-  last_active_at: string;
-  created_at:     string;
+  ip_address:     string | null;
+  last_active_at: string | null;
+  created_at:     string | null;
   is_current:     boolean;
+}
+
+/** `POST /api/user/2fa/enable` (contract phase3.md §1). No QR URL: the client draws it. */
+export interface TwoFactorSetup {
+  secret:      string;
+  otpauth_uri: string;
+}
+
+/** How a sensitive action proves it is the account owner (2FA off, recovery codes). */
+export type TwoFactorProof =
+  | { code: string }
+  | { recovery_code: string }
+  | { password: string };
+
+/**
+ * 403 TWO_FACTOR_REQUIRED from any sign-in path (contract phase3.md §1). 403, not 401,
+ * so baseQuery's session-expired logout never fires on it.
+ */
+export interface TwoFactorChallengeBody {
+  code:            'TWO_FACTOR_REQUIRED';
+  message?:        string;
+  challenge_token: string;
+  /** Seconds. */
+  expires_in:      number;
+}
+
+/** `POST /api/auth/2fa/challenge`. */
+export type TwoFactorChallengeRequest =
+  | { challenge_token: string; code: string }
+  | { challenge_token: string; recovery_code: string };
+
+/** `GET /api/user/export/status` (contract phase3.md §2). */
+export type ExportStatusValue = 'none' | 'queued' | 'running' | 'ready' | 'failed';
+export interface ExportStatus {
+  export_id:    string | null;
+  status:       ExportStatusValue;
+  created_at:   string | null;
+  expires_at:   string | null;
+  size_bytes:   number | null;
+  download_url: string | null;
+}
+
+/** `DELETE /api/user` body (contract phase3.md §2). */
+export interface DeleteAccountRequest {
+  confirmation:   'DELETE';
+  password?:      string;
+  id_token?:      string;
+  code?:          string;
+  recovery_code?: string;
 }
 
 export interface CreditBalance {
