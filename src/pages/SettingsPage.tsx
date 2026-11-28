@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { User, Shield, CreditCard, Bot, Palette, Bell, Trash2, Users, FileText, MessageSquareText } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { User, Shield, CreditCard, Bot, Palette, Bell, Users, FileText, MessageSquareText, Database } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ProfileSection }        from '../features/settings/components/ProfileSection';
 import { SecuritySection }       from '../features/settings/components/SecuritySection';
@@ -9,12 +9,14 @@ import { AIPreferencesSection }  from '../features/settings/components/AIPrefere
 import { CustomInstructionsSection } from '../features/settings/components/CustomInstructionsSection';
 import { AppearanceSection }     from '../features/settings/components/AppearanceSection';
 import { NotificationsSection }  from '../features/settings/components/NotificationsSection';
+import { YourDataSection }       from '../features/settings/components/YourDataSection';
 import { isLocalDev, PLANS_ENABLED } from '../utils/env';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const NAV = [
   { id: 'profile',      label: 'Profile',         icon: User,       group: 'ACCOUNT'      },
   { id: 'security',     label: 'Security',         icon: Shield,     group: 'ACCOUNT'      },
+  { id: 'data',         label: 'Your data',        icon: Database,   group: 'ACCOUNT'      },
   { id: 'billing',      label: 'Billing',          icon: CreditCard, group: 'ACCOUNT'      },
   { id: 'ai',           label: 'AI Models',        icon: Bot,        group: 'PREFERENCES'  },
   { id: 'instructions', label: 'Custom instructions', icon: MessageSquareText, group: 'PREFERENCES' },
@@ -28,8 +30,17 @@ const VISIBLE_NAV = PLANS_ENABLED ? NAV : NAV.filter((n) => n.id !== 'billing');
 
 type NavId = typeof NAV[number]['id'];
 
+const isNavId = (v: string | null): v is NavId => VISIBLE_NAV.some((n) => n.id === v);
+
 export default function SettingsPage() {
-  const [active, setActive] = useState<NavId>('profile');
+  // `?section=data` deep-links a section: the export-ready email points at it (phase3.md §2).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requested = searchParams.get('section');
+  const [active, setActiveState] = useState<NavId>(isNavId(requested) ? requested : 'profile');
+  const setActive = (id: NavId) => {
+    setActiveState(id);
+    setSearchParams(id === 'profile' ? {} : { section: id }, { replace: true });
+  };
   useDocumentTitle('Settings — PotatoAIHub');
 
   const groups = [...new Set(VISIBLE_NAV.map((n) => n.group))];
@@ -76,13 +87,13 @@ export default function SettingsPage() {
             to="/privacy"
             className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 py-2 text-sm text-gray-400 transition-colors hover:bg-surface-2 hover:text-white md:w-full"
           >
-            <FileText className="h-4 w-4" /> Privacy Policy
+            <FileText className="h-4 w-4" aria-hidden="true" /> Privacy Policy
           </Link>
           <Link
-            to="/delete-account"
+            to="/data"
             className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 py-2 text-sm text-gray-400 transition-colors hover:bg-surface-2 hover:text-white md:w-full"
           >
-            <Trash2 className="h-4 w-4" /> Delete account
+            <Database className="h-4 w-4" aria-hidden="true" /> How we use data
           </Link>
         </div>
       </aside>
@@ -91,6 +102,7 @@ export default function SettingsPage() {
       <div className="min-w-0 flex-1 overflow-auto p-4 md:p-6">
         {active === 'profile'       && <ProfileSection />}
         {active === 'security'      && <SecuritySection />}
+        {active === 'data'          && <YourDataSection />}
         {active === 'billing' && PLANS_ENABLED && <BillingSection />}
         {active === 'ai'            && <AIPreferencesSection />}
         {active === 'instructions'  && <CustomInstructionsSection />}

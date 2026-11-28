@@ -14,6 +14,8 @@ const ForgotPasswordPage  = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage   = lazy(() => import('./pages/ResetPasswordPage'));
 const VerifyEmailPage     = lazy(() => import('./pages/VerifyEmailPage'));
 const VerifyPage              = lazy(() => import('./pages/VerifyPage'));
+const TwoFactorChallengePage  = lazy(() => import('./pages/TwoFactorChallengePage'));
+const YourDataPage            = lazy(() => import('./pages/YourDataPage'));
 const GithubOAuthCallbackPage = lazy(() => import('./pages/GithubOAuthCallbackPage'));
 const SharedChatPage      = lazy(() => import('./pages/SharedChatPage'));
 const PrivacyPolicyPage        = lazy(() => import('./pages/PrivacyPolicyPage'));
@@ -56,6 +58,7 @@ export default function App() {
         {/* Public auth routes */}
         <Route element={<AuthLayout />}>
           <Route path="/login"           element={<LoginPage />} />
+          <Route path="/login/two-factor" element={<TwoFactorChallengePage />} />
           <Route path="/register"        element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password"  element={<ResetPasswordPage />} />
@@ -71,6 +74,7 @@ export default function App() {
         {/* Public legal */}
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route path="/delete-account" element={<DeleteAccountRequestPage />} />
+        <Route path="/data" element={<YourDataPage />} />
 
         {/* App routes */}
         <Route
