@@ -58,4 +58,6 @@ export function attachmentLabel(file: { name: string; type: string }): string {
 export const ATTACHMENT_ERROR_COPY: Record<string, string> = {
   ATTACHMENT_UNSUPPORTED: `That file type isn't supported. Attach ${ATTACHMENT_TYPES_LABEL}.`,
   ATTACHMENT_UNREADABLE:  "We couldn't read that file. It may be damaged or password-protected.",
+  ATTACHMENT_TOO_LARGE:   'That file is too large. Files can be up to 10 MB.',
+  ATTACHMENT_TOO_MANY:    'Too many files. Attach up to 5 per message.',
 };

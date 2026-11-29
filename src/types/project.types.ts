@@ -6,6 +6,9 @@ export interface ProjectFile {
   size_bytes:       number | null;
   s3_url:           string | null;
   text_information: string | null;
+  /** Phase 4 §3: the extracted text was cut at 50,000 characters. */
+  truncated?:       boolean;
+  extracted_chars?: number | null;
 }
 
 export interface ProjectFileLimits {

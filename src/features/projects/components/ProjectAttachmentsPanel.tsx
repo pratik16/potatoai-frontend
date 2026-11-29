@@ -64,6 +64,11 @@ function FileRow({
         {isPdf && !file.text_information && (
           <p className="text-xs text-amber-600/90">PDF text could not be extracted</p>
         )}
+        {file.truncated && (
+          <p className="text-xs text-amber-600/90" data-testid="attachment-truncated">
+            Truncated: the AI reads the first 50,000 characters
+          </p>
+        )}
       </div>
       {file.s3_url && isImage && (
         <a
