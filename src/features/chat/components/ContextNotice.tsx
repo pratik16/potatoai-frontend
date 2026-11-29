@@ -16,6 +16,10 @@ function summaryError(err: unknown): string {
       return "A temporary chat can't be continued in a new chat.";
     case 'NOT_FOUND':
       return 'This chat no longer exists.';
+    case 'CHAT_EMPTY':
+      return 'This chat has nothing to summarise yet.';
+    case 'SUMMARY_UNAVAILABLE':
+      return "The summary couldn't be written right now. Try again in a moment.";
   }
   if (status === 429) {
     const secs = retryAfterSeconds(data);
@@ -43,7 +47,8 @@ export function ContextNotice({ message }: { message: Message }) {
     selectFromResult: ({ data }) => ({ temporary: !!data?.temporary }),
   });
 
-  const dropped = message.context_dropped_turns ?? 0;
+  // The notice counts messages; a turn is a question and its reply, so two each.
+  const dropped = message.context_dropped_messages || (message.context_dropped_turns ?? 0) * 2;
   if (message.role !== 'assistant' || dropped <= 0 || !chatId) return null;
 
   const run = async () => {

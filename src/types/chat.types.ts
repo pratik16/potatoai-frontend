@@ -71,8 +71,10 @@ export interface Message {
    * continue", drawn as a "Summary of the previous chat" card. Absent on other messages.
    */
   kind?:            'summary' | null;
-  /** Phase 4 §4 (G03): turns the model could no longer see when it wrote this reply. */
+  /** Phase 4 §4 (G03): turns (user + reply pairs) the model could no longer see when it wrote this reply. */
   context_dropped_turns?: number | null;
+  /** Phase 4 §4 (G03): the same, counted in messages; the notice shows this number. */
+  context_dropped_messages?: number | null;
   /** Phase 4 §5: this turn saved or deleted a memory (best effort, set by an async job). */
   memory_updated?:  boolean;
 }

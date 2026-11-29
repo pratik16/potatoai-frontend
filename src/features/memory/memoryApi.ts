@@ -13,7 +13,7 @@ export const memoryApi = settingsApi
         query: () => '/user/memories',
         providesTags: ['Memories'],
       }),
-      updateMemory: builder.mutation<Memory, { id: string; text: string }>({
+      updateMemory: builder.mutation<{ memory: Memory }, { id: string; text: string }>({
         query: ({ id, text }) => ({ url: `/user/memories/${id}`, method: 'PATCH', body: { text } }),
         invalidatesTags: ['Memories'],
       }),
