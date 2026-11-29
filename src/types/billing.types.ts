@@ -8,7 +8,7 @@ export interface CreditPack {
   currency:    string;
 }
 
-export type PurchaseStatus = 'pending' | 'paid' | 'refunded' | 'failed' | 'expired' | string;
+export type PurchaseStatus = 'paid' | 'partially_refunded' | 'refunded' | 'expired' | string;
 
 /** One row of `GET /api/billing/purchases`. Each paid purchase is a lot that expires 12 months after payment. */
 export interface CreditPurchase {

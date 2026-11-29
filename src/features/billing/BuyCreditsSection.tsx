@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { Spinner } from '../../components/ui/Spinner';
 import { settingsApi } from '../settings/settingsApi';
-import { asApiError, isNetworkError } from '../../utils/apiError';
+import { asApiError, isNetworkError, retryAfterSeconds } from '../../utils/apiError';
 import type { CreditPack, CreditPurchase } from '../../types/billing.types';
 import {
   EXPIRY_COPY, credits, formatDay, formatPrice, goToCheckout,
@@ -20,7 +20,8 @@ import { PurchaseHistory } from './PurchaseHistory';
 const POLL_MS = 2_500;
 const POLL_FOR_MS = 90_000;
 /** Without a session id to match, a paid purchase this recent counts as the one just made. */
-const RECENT_MS = 30 * 60_000;
+// Without a session id to match, a paid purchase this recent counts as the one just made.
+const RECENT_MS = 10 * 60_000;
 
 const OFFLINE = "You're offline. Reconnect and try again.";
 
@@ -32,6 +33,10 @@ function checkoutError(err: unknown): string | null {
     case 'EMAIL_NOT_VERIFIED':  return null;
     case 'PACK_NOT_FOUND':      return 'That pack is no longer on sale. Pick another one.';
     case 'BILLING_UNAVAILABLE': return "Buying credits isn't available right now. Please try again later.";
+    case 'RATE_LIMIT_EXCEEDED': {
+      const mins = Math.max(1, Math.ceil((retryAfterSeconds(data) ?? 60) / 60));
+      return `Too many checkout attempts. Try again in ${mins} minute${mins === 1 ? '' : 's'}.`;
+    }
   }
   return data?.message ?? "Couldn't start the payment. Please try again.";
 }
@@ -211,7 +216,9 @@ function PackCards({ onPick }: { onPick: (p: CreditPack) => void }) {
       {packs.map((p) => (
         <li key={p.code} data-testid="pack-card" data-pack={p.code} className="flex flex-col rounded-xl border border-surface-3 bg-surface-1 p-4">
           <p className="flex items-center gap-1.5 text-sm text-gray-400">
-            <Zap className="h-3.5 w-3.5 text-yellow-400" aria-hidden="true" /> {p.name}
+            <Zap className="h-3.5 w-3.5 text-yellow-400" aria-hidden="true" />
+            {/* The name often just restates the credits ("3,000 credits"): then say "Credit pack". */}
+            {p.name && p.name !== `${credits(p.credits)} credits` ? p.name : 'Credit pack'}
           </p>
           <p className="mt-2 text-2xl font-semibold text-white">{credits(p.credits)} <span className="text-sm font-normal text-gray-400">credits</span></p>
           <p className="mt-1 text-sm text-gray-300">{formatPrice(p.price_cents, p.currency)} <span className="text-xs text-gray-500">{p.currency}</span></p>

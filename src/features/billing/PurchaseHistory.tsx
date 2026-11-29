@@ -7,20 +7,22 @@ import type { CreditPurchase } from '../../types/billing.types';
 import { credits, formatDay, formatPrice, useGetPurchasesQuery } from './billingApi';
 
 const STATUS: Record<string, { label: string; tone: string }> = {
-  paid:     { label: 'Paid',     tone: 'text-green-400' },
-  pending:  { label: 'Pending',  tone: 'text-yellow-400' },
-  refunded: { label: 'Refunded', tone: 'text-gray-400' },
-  failed:   { label: 'Failed',   tone: 'text-red-400' },
-  expired:  { label: 'Expired',  tone: 'text-gray-400' },
+  paid:               { label: 'Paid',            tone: 'text-green-400' },
+  partially_refunded: { label: 'Partly refunded', tone: 'text-yellow-400' },
+  refunded:           { label: 'Refunded',        tone: 'text-gray-400' },
+  expired:            { label: 'Expired',         tone: 'text-gray-400' },
 };
+
+/** A lot still holding credits that can be spent: paid, or paid and partly refunded. */
+const live = (p: CreditPurchase) => p.status === 'paid' || p.status === 'partially_refunded';
 
 function statusOf(p: CreditPurchase) {
   return STATUS[p.status] ?? { label: p.status, tone: 'text-gray-400' };
 }
 
-/** A lot's remaining credits only mean something once paid and before it expires or is refunded. */
+/** A lot's remaining credits only mean something while it is live (not expired or fully refunded). */
 function remaining(p: CreditPurchase): string {
-  if (p.status !== 'paid') return '—';
+  if (!live(p)) return '—';
   return credits(p.credits_remaining ?? 0);
 }
 
@@ -71,7 +73,7 @@ export function PurchaseHistory() {
                   <td className="py-2 text-right text-gray-300">{formatPrice(p.amount_cents, p.currency)}</td>
                   <td className={clsx('py-2 pl-4', s.tone)}>{s.label}</td>
                   <td className="py-2 text-right text-white">{remaining(p)}</td>
-                  <td className="py-2 pl-4 text-gray-300">{p.status === 'paid' ? formatDay(p.expires_at) : '—'}</td>
+                  <td className="py-2 pl-4 text-gray-300">{live(p) ? formatDay(p.expires_at) : '—'}</td>
                 </tr>
               );
             })}
@@ -90,7 +92,7 @@ export function PurchaseHistory() {
                 <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-gray-500">
                   <span>{formatDay(p.created_at)}</span>
                   <span className={s.tone}>{s.label}</span>
-                  {p.status === 'paid' && <span>{remaining(p)} left · expires {formatDay(p.expires_at)}</span>}
+                  {live(p) && <span>{remaining(p)} left · expires {formatDay(p.expires_at)}</span>}
                 </div>
               </li>
             );
