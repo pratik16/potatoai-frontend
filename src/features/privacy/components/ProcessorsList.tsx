@@ -69,7 +69,10 @@ export function ProcessorsList() {
           <ul className="flex flex-col gap-2" data-testid="ai-provider-list">
             {data.ai_providers.map((p) => (
               <li key={p.provider} className="rounded-lg border border-surface-3 bg-surface-1 px-4 py-3">
-                <p className="text-sm font-medium text-white">{p.provider}</p>
+                <p className="text-sm font-medium text-white">
+                  {p.label}
+                  {p.via && p.provider.toLowerCase() !== 'openrouter' && <span className="font-normal text-gray-500">{p.via === 'openrouter' ? ' · through OpenRouter' : ' · called directly'}</span>}
+                </p>
                 {p.models.length > 0 && <p className="mt-0.5 break-words text-xs text-gray-500">{p.models.join(', ')}</p>}
               </li>
             ))}
