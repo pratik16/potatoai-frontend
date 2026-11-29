@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Artifact } from '../../types/artifact.types';
 import type { RouteReason } from '../../types/chat.types';
 

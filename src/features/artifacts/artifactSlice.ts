@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { ArtifactState, Artifact } from '../../types/artifact.types';
 
 const initialState: ArtifactState = {

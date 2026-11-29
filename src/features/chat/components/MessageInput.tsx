@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useId, KeyboardEvent } from 'react';
+import { useState, useRef, useEffect, useId, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Send, Square, Plus, X, BookOpen, Loader2 } from 'lucide-react';
 import { clsx } from 'clsx';

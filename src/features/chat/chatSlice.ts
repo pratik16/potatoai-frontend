@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { ChatState, ChatMeta, ChatStreamError, Message } from '../../types/chat.types';
 
 // Pre-fetch seed only. The live list comes from `GET /api/models` (admin-controlled

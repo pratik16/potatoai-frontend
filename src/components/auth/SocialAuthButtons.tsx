@@ -62,6 +62,8 @@ export function SocialAuthButtons({ onError }: SocialAuthButtonsProps) {
 
   useEffect(() => {
     if (!googleClientId || !googleRef.current) return;
+    // The node this effect rendered into; the cleanup clears that one.
+    const container = googleRef.current;
 
     const initGoogle = () => {
       const google = window.google?.accounts?.id;
@@ -105,7 +107,7 @@ export function SocialAuthButtons({ onError }: SocialAuthButtonsProps) {
 
     return () => {
       window.clearInterval(interval);
-      if (googleRef.current) googleRef.current.innerHTML = '';
+      container.innerHTML = '';
     };
   }, [googleClientId, handleGoogleCredential]);
 

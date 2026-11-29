@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { AuthState, User, AuthResponse } from '../../types/auth.types';
 import { normalizeAuthUser } from '../../utils/normalizeAuthUser';
 
