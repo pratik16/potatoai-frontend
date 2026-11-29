@@ -497,15 +497,14 @@ export function useChat() {
       // Clear draft on send
       localStorage.removeItem(`draft_${turnChatId}`);
 
-      // Build optimistic attachments with local blob URLs so images show immediately
-      const optimisticAttachments = files
-        .filter((f) => f.type.startsWith('image/'))
-        .map((f) => ({
-          filename:  f.name,
-          mime_type: f.type,
-          s3_url:    URL.createObjectURL(f),
-          size_bytes: f.size,
-        }));
+      // Optimistic attachments: images from local blob URLs so they show immediately, other
+      // files by name (no URL) until the transcript refetch brings the saved rows.
+      const optimisticAttachments = files.map((f) => ({
+        filename:   f.name,
+        mime_type:  f.type,
+        s3_url:     f.type.startsWith('image/') ? URL.createObjectURL(f) : '',
+        size_bytes: f.size,
+      }));
 
       // Generated once per turn (outside the stream attempt) so the PROVIDER_ERROR retry
       // resends the *same* id — that's what lets the backend recognize a retry as the

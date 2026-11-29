@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { updateUser } from '../auth/authSlice';
 import { useEstimateCostMutation } from './chatApi';
-import type { CostEstimate } from '../../types/chat.types';
+import type { AttachmentKind, CostEstimate } from '../../types/chat.types';
+import { attachmentKind } from './attachmentTypes';
 
 /** Contract phase2.md §3: re-estimate 400ms after typing stops. */
 export const ESTIMATE_DEBOUNCE_MS = 400;
@@ -37,7 +38,7 @@ export function useCostEstimate({ content, files, model, chatId, projectId }: Es
 
   const text = content.trim();
   // Stable across renders for the same set of files; only type and size matter to the API.
-  const attachKey = files.map((f) => `${f.type}:${f.size}`).join('|');
+  const attachKey = files.map((f) => `${f.type || 'application/octet-stream'}:${attachmentKind(f)}:${f.size}`).join('|');
 
   useEffect(() => {
     if (!token || (!text && !attachKey)) return;
@@ -45,8 +46,9 @@ export function useCostEstimate({ content, files, model, chatId, projectId }: Es
     const timer = setTimeout(() => {
       const attachments = attachKey
         ? attachKey.split('|').map((a) => {
-          const i = a.lastIndexOf(':');
-          return { mime: a.slice(0, i), size: Number(a.slice(i + 1)) };
+          const [mime, type, size] = a.split(':');
+          // Phase 2 fields (mime, size) and phase 4 ones (type, size_bytes): either API prices them.
+          return { mime, size: Number(size), type: type as AttachmentKind, size_bytes: Number(size) };
         })
         : undefined;
       estimateCost({

@@ -1,3 +1,5 @@
+import { ATTACHMENT_ERROR_COPY } from './attachmentTypes';
+
 // Copy and retry rules for a failed reply, shared by the live stream (useChat) and the
 // durable-reply poller (replyPolling). Branch on `code` only; the copy is for display.
 
@@ -28,6 +30,8 @@ export const STREAM_ERRORS: Record<string, string> = {
 const SERVER_COPY_FALLBACKS: Record<string, string> = {
   // Contract phase1.md §1 (A04): 429 before the stream, nothing charged.
   STREAM_LIMIT: 'You already have replies generating. Wait for one to finish or stop it.',
+  // Phase 4 §3: 422 before the stream; the API names the file.
+  ...ATTACHMENT_ERROR_COPY,
 };
 
 export function errorCopy(code: string, apiMessage?: string): string {

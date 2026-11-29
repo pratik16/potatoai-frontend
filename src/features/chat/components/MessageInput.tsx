@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, useId, type KeyboardEvent } from 'react';
+import { useState, useRef, useEffect, useId, useCallback, type KeyboardEvent, type ClipboardEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, Square, Plus, X, BookOpen, Loader2 } from 'lucide-react';
+import { Send, Square, Plus, X, BookOpen, Loader2, FileText, Upload } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useChat } from '../../../hooks/useChat';
 import { useAppSelector, useAppDispatch } from '../../../app/hooks';
@@ -11,11 +11,14 @@ import { ChatErrorNotice } from './ChatErrorNotice';
 import { ReplyRecoveryBanner } from './ReplyRecoveryBanner';
 import { CostHint } from './CostHint';
 import { useCostEstimate } from '../useCostEstimate';
+import { ATTACHMENT_ACCEPT, ATTACHMENT_TYPES_LABEL, attachmentLabel, isAcceptedFile } from '../attachmentTypes';
 
 const MAX_CHARS   = 4000;
 const MAX_FILES   = 5;
 const MAX_FILE_MB = 10;
-const ALLOWED_TYPES = ['text/plain', 'application/pdf', 'text/markdown', 'image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+/** True when a drag carries files (not text or a link being dragged around the page). */
+const dragHasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
 
 interface MessageInputProps {
   /** When set, new chats are created inside this project (ChatGPT-style). */
@@ -75,7 +78,10 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
     ta.style.height = `${Math.min(ta.scrollHeight, 200)}px`;
   };
 
-  const handleFiles = (selected: File[]) => {
+  // From the picker, a drop or a paste (F013, contract phase4.md §3). All-or-nothing per
+  // batch, as before: a refused file leaves the others for the user to re-pick.
+  const handleFiles = useCallback((selected: File[]) => {
+    if (selected.length === 0) return;
     if (files.length + selected.length > MAX_FILES) {
       dispatch(showToast({ message: `Maximum ${MAX_FILES} files per message`, type: 'error' }));
       return;
@@ -85,13 +91,56 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
         dispatch(showToast({ message: `${f.name} exceeds ${MAX_FILE_MB}MB limit`, type: 'error' }));
         return;
       }
-      if (!ALLOWED_TYPES.includes(f.type)) {
-        dispatch(showToast({ message: `${f.name}: unsupported file type`, type: 'error' }));
+      if (!isAcceptedFile(f)) {
+        dispatch(showToast({ message: `${f.name}: attach ${ATTACHMENT_TYPES_LABEL}`, type: 'error' }));
         return;
       }
     }
     setFiles((prev) => [...prev, ...selected]);
+  }, [files.length, dispatch]);
+
+  // Pasted files and screenshots attach. When the clipboard also carries text (copying
+  // from Word or a web page often adds a picture of it), the text is pasted instead.
+  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const pasted = Array.from(e.clipboardData?.files ?? []);
+    if (pasted.length === 0 || e.clipboardData.getData('text/plain')) return;
+    e.preventDefault();
+    // Screenshots arrive as "image.png" every time: give each a distinct name.
+    const named = pasted.map((f, i) => (f.name && f.name !== 'image.png')
+      ? f
+      : new File([f], `pasted-${Date.now()}${i ? `-${i}` : ''}.${f.type.split('/')[1] || 'png'}`, { type: f.type }));
+    handleFiles(named);
   };
+
+  // Drop zone: anywhere over the page while files are dragged. A counter, because
+  // dragenter/dragleave fire for every child the pointer crosses.
+  const [dragging, setDragging] = useState(false);
+  const handleFilesRef = useRef(handleFiles);
+  handleFilesRef.current = handleFiles;
+  useEffect(() => {
+    let depth = 0;
+    const enter = (e: DragEvent) => { if (!dragHasFiles(e)) return; e.preventDefault(); depth++; setDragging(true); };
+    const over  = (e: DragEvent) => { if (!dragHasFiles(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; };
+    const leave = (e: DragEvent) => { if (!dragHasFiles(e)) return; depth = Math.max(0, depth - 1); if (depth === 0) setDragging(false); };
+    const drop  = (e: DragEvent) => {
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDragging(false);
+      handleFilesRef.current(Array.from(e.dataTransfer?.files ?? []));
+      textareaRef.current?.focus();
+    };
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', drop);
+    };
+  }, []);
 
   const removeFile = (i: number) => setFiles((prev) => prev.filter((_, idx) => idx !== i));
 
@@ -134,8 +183,10 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
                     </button>
                   </>
                 ) : (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-surface-3 bg-surface-2 px-2 py-1 text-xs text-gray-300">
+                  <div data-testid="file-chip" className="flex items-center gap-1.5 rounded-lg border border-surface-3 bg-surface-2 px-2 py-1 text-xs text-gray-300">
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden="true" />
                     <span className="truncate max-w-[120px]">{f.name}</span>
+                    <span className="shrink-0 text-[11px] text-gray-500">{attachmentLabel(f)}</span>
                     <button
                       type="button"
                       onClick={() => removeFile(i)}
@@ -159,6 +210,7 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
             onChange={(e) => setValue(e.target.value)}
             onInput={handleInput}
             onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             placeholder={variant === 'hero' ? 'How can I help you today?' : 'Message PotatoChat...'}
             rows={1}
             maxLength={MAX_CHARS}
@@ -238,11 +290,25 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
           ref={fileInputRef}
           type="file"
           multiple
-          accept=".txt,.pdf,.md,.jpg,.jpeg,.png,.gif,.webp"
+          accept={ATTACHMENT_ACCEPT}
           className="hidden"
-          onChange={(e) => handleFiles(Array.from(e.target.files ?? []))}
+          data-testid="file-input"
+          onChange={(e) => { handleFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
         />
       </div>
+
+      {dragging && (
+        <div
+          data-testid="drop-zone"
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-surface-0/80 p-6 backdrop-blur-sm"
+        >
+          <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-potato-500 bg-surface-1 px-8 py-10 text-center">
+            <Upload className="h-8 w-8 text-potato-500" aria-hidden="true" />
+            <p className="text-sm font-medium text-white">Drop files to attach</p>
+            <p className="text-xs text-gray-400">{ATTACHMENT_TYPES_LABEL}, up to {MAX_FILE_MB} MB each</p>
+          </div>
+        </div>
+      )}
 
       {/* Prompt library panel */}
       {showPrompts && (

@@ -8,6 +8,9 @@ import {
 import { useAppDispatch } from '../../../app/hooks';
 import { showToast } from '../../../app/uiSlice';
 import type { Project, ProjectFile } from '../../../types/project.types';
+import {
+  ATTACHMENT_ACCEPT, ATTACHMENT_ERROR_COPY, ATTACHMENT_TYPES_LABEL, isAcceptedFile,
+} from '../../chat/attachmentTypes';
 
 const FALLBACK_LIMITS = {
   max_files: 3,
@@ -115,10 +118,9 @@ export function ProjectAttachmentsPanel({ project, variant = 'sidebar' }: Props)
       dispatch(showToast({ message: `${file.name} exceeds ${maxMb}MB limit`, type: 'error' }));
       return false;
     }
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-    const extOk = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
-    if (!allowed.includes(file.type) && !extOk) {
-      dispatch(showToast({ message: `${file.name}: only PDF and images are allowed`, type: 'error' }));
+    // Phase 4 §3: docx, xlsx, csv, txt and md too. The server's list or the extension.
+    if (!allowed.includes(file.type) && !isAcceptedFile(file)) {
+      dispatch(showToast({ message: `${file.name}: attach ${ATTACHMENT_TYPES_LABEL}`, type: 'error' }));
       return false;
     }
     if (files.some((f) => f.filename === file.name)) {
@@ -139,7 +141,10 @@ export function ProjectAttachmentsPanel({ project, variant = 'sidebar' }: Props)
         // baseQuery has already sent an unverified account to /verify-email; stop here
         // rather than toasting over the page it just navigated to.
         if (e.status === 403 && e.data?.code === 'EMAIL_NOT_VERIFIED') return;
-        const msg = e.data?.message ?? `Could not upload ${file.name}`;
+        const code = e.data?.code;
+        const msg = code && code in ATTACHMENT_ERROR_COPY
+          ? `${file.name}: ${ATTACHMENT_ERROR_COPY[code]}`
+          : e.data?.message ?? `Could not upload ${file.name}`;
         dispatch(showToast({ message: msg, type: 'error' }));
       }
     }
@@ -186,7 +191,7 @@ export function ProjectAttachmentsPanel({ project, variant = 'sidebar' }: Props)
       <input
         ref={inputRef}
         type="file"
-        accept={allowed.join(',')}
+        accept={[...new Set([...allowed, ...ATTACHMENT_ACCEPT.split(',')])].join(',')}
         className="hidden"
         multiple
         onChange={(e) => {
