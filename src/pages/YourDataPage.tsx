@@ -82,7 +82,7 @@ export default function YourDataPage() {
                 <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete your account
               </p>
               <p className="mb-3 text-sm text-gray-400">
-                Signs you out everywhere at once, cancels any paid plan, then deletes your chats, files, images and the
+                Signs you out everywhere at once, then deletes your chats, memories, files, images, credits and the
                 rest of your account in the background.
               </p>
               <div className="flex flex-col gap-1 text-sm">

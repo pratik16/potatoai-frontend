@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
-import { PLANS_ENABLED } from '../../../utils/env';
 import { formatCredits } from '../../../utils/formatCredits';
 import { formatCost, formatTopupTime } from '../../../utils/formatCost';
 import type { CostEstimate } from '../../../types/chat.types';
@@ -20,9 +19,7 @@ interface CostHintProps {
  */
 export function CostHint({ id, estimate, active }: CostHintProps) {
   const user = useAppSelector((s) => s.auth.user);
-  const unlimited = PLANS_ENABLED && user?.plan !== 'free';
-
-  if (!active || !estimate || unlimited) {
+  if (!active || !estimate) {
     return (
       <p id={id} className="mt-2 text-center text-xs text-gray-600">
         PotatoChat can make mistakes. Verify important information.

@@ -15,6 +15,11 @@ const ITEMS: { title: string; body: string }[] = [
     body:  'Every message you send and every reply, with the model that answered, any reasoning the model showed, web sources, and your thumbs-up or thumbs-down ratings.',
   },
   {
+    // Phase 4 §5: Mongo `memories`, at most 100 per user, each at most 300 characters.
+    title: 'Memories',
+    body:  'Short facts about you that the assistant saves from your chats (for example your job or a preference) so it can use them in later chats. Memory is on by default; you can view, edit or delete each one, or turn memory off, in Settings › Memory. Temporary chats are never used for memory.',
+  },
+  {
     title: 'Files and images',
     body:  'Files you attach to chats or projects, the text we extract from them so the AI can read them, and images generated for you.',
   },
@@ -24,8 +29,9 @@ const ITEMS: { title: string; body: string }[] = [
   },
   {
     title: 'Credits and usage',
-    // users.pm_type / users.pm_last_four (Cashier) are kept when a card is on file.
-    body:  'Your credit balance, every credit added or spent, and how many tokens each reply used. If you pay, Stripe handles the card; we keep only your plan, the card type and its last four digits.',
+    // Phase 4 §6/§8: credit packs are the only thing sold; users.pm_type / pm_last_four
+    // (Cashier) are kept when Stripe reports a card.
+    body:  'Your credit balance, every credit added or spent, and how many tokens each reply used. If you buy a credit pack, Stripe processes the payment and holds the card; we keep the pack, the amount paid, the credits added and when they expire, and at most the card type and its last four digits.',
   },
   {
     title: 'Sign-ins and shared links',

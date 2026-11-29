@@ -114,7 +114,7 @@ export function ProjectFormModal({ open, onClose, project, onSaved, navigateOnCr
         if (navigateOnCreate) navigate(`/projects/${saved.id ?? saved._id}`);
       }
     } catch (err: unknown) {
-      const data = (err as { data?: { message?: string; upgrade_url?: string } })?.data;
+      const data = (err as { data?: { message?: string } })?.data;
       dispatch(showToast({
         message: data?.message ?? 'Could not save project',
         type: 'error',

@@ -1,18 +1,14 @@
 import { useGetUsageQuery } from '../features/usage/usageApi';
-import { useAppSelector } from '../app/hooks';
 import { StatsCard } from '../features/usage/components/StatsCard';
-import { PlanCard } from '../features/usage/components/PlanCard';
 import { MessageBarChart } from '../features/usage/components/MessageBarChart';
 import { ModelUsageChart } from '../features/usage/components/ModelUsageChart';
 import { ActivityTable } from '../features/usage/components/ActivityTable';
 import { Spinner } from '../components/ui/Spinner';
-import { PLANS_ENABLED } from '../utils/env';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 export default function UsagePage() {
   useDocumentTitle('Usage — PotatoAIHub');
   const { data, isLoading } = useGetUsageQuery();
-  const creditBalance = useAppSelector((s) => s.auth.user?.credit_balance ?? 0);
 
   if (isLoading) return <div className="flex flex-1 items-center justify-center"><Spinner /></div>;
 
@@ -21,8 +17,6 @@ export default function UsagePage() {
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-xl font-semibold text-white">Usage &amp; Credits</h1>
       </div>
-
-      {PLANS_ENABLED && <PlanCard balance={creditBalance} />}
 
       <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatsCard label="Total chats this month"   value={data?.stats.total_chats ?? 0}    trend="+23%" />

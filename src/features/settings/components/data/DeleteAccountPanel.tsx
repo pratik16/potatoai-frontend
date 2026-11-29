@@ -101,8 +101,7 @@ function DeleteAccountDialog({ open, onClose }: { open: boolean; onClose: () => 
           <p>This can&apos;t be undone. It deletes:</p>
           <ul className="list-disc space-y-1 pl-5 text-gray-400">
             <li>your chats, projects, prompts, files and generated images</li>
-            <li>your credits, usage history and share links</li>
-            <li>any paid plan, which is cancelled</li>
+            <li>your memories, credits (including any you bought), usage history and share links</li>
           </ul>
           <p className="text-gray-400">You&apos;re signed out on every device straight away. The rest is removed in the background within a few minutes.</p>
         </div>

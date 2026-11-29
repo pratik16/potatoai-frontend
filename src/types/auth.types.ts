@@ -5,7 +5,6 @@ export interface User {
   email:               string;
   full_name:           string | null;
   avatar_url:          string | null;
-  plan:                'free' | 'pro';
   timezone:            string;
   theme:               'dark' | 'light' | 'system';
   ui_theme:            'potato' | 'claude';
@@ -142,8 +141,6 @@ export interface CreditBalance {
   balance:              number;
   lifetime_earned:      number;
   lifetime_spent:       number;
-  plan:                 string;
-  plan_monthly_credits: number;
   reset_date:           string;
 }
 

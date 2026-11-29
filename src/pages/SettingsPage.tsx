@@ -1,32 +1,30 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { User, Shield, CreditCard, Bot, Palette, Bell, Users, FileText, MessageSquareText, Database } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ProfileSection }        from '../features/settings/components/ProfileSection';
 import { SecuritySection }       from '../features/settings/components/SecuritySection';
-import { BillingSection }        from '../features/settings/components/BillingSection';
 import { AIPreferencesSection }  from '../features/settings/components/AIPreferencesSection';
 import { CustomInstructionsSection } from '../features/settings/components/CustomInstructionsSection';
 import { AppearanceSection }     from '../features/settings/components/AppearanceSection';
 import { NotificationsSection }  from '../features/settings/components/NotificationsSection';
 import { YourDataSection }       from '../features/settings/components/YourDataSection';
-import { isLocalDev, PLANS_ENABLED } from '../utils/env';
+import { isLocalDev } from '../utils/env';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const NAV = [
   { id: 'profile',      label: 'Profile',         icon: User,       group: 'ACCOUNT'      },
   { id: 'security',     label: 'Security',         icon: Shield,     group: 'ACCOUNT'      },
   { id: 'data',         label: 'Your data',        icon: Database,   group: 'ACCOUNT'      },
-  { id: 'billing',      label: 'Billing',          icon: CreditCard, group: 'ACCOUNT'      },
   { id: 'ai',           label: 'AI Models',        icon: Bot,        group: 'PREFERENCES'  },
   { id: 'instructions', label: 'Custom instructions', icon: MessageSquareText, group: 'PREFERENCES' },
   { id: 'appearance',   label: 'Appearance',       icon: Palette,    group: 'PREFERENCES'  },
   { id: 'notifications',label: 'Notifications',    icon: Bell,       group: 'PREFERENCES'  },
 ] as const;
 
-// Temporary: hide the Billing entry while plans are off (see PLANS_ENABLED), without
-// deleting it from NAV so re-enabling is a one-line flip.
-const VISIBLE_NAV = PLANS_ENABLED ? NAV : NAV.filter((n) => n.id !== 'billing');
+// Credit packs are the only thing sold (phase4.md §8): "Buy credits" is a link to the
+// Usage page, not a settings section.
+const VISIBLE_NAV = NAV;
 
 type NavId = typeof NAV[number]['id'];
 
@@ -42,6 +40,9 @@ export default function SettingsPage() {
     setSearchParams(id === 'profile' ? {} : { section: id }, { replace: true });
   };
   useDocumentTitle('Settings — PotatoAIHub');
+
+  // The old Billing section's deep link now lands on Buy credits.
+  if (requested === 'billing') return <Navigate to="/usage#buy-credits" replace />;
 
   const groups = [...new Set(VISIBLE_NAV.map((n) => n.group))];
 
@@ -67,6 +68,14 @@ export default function SettingsPage() {
                 {n.label}
               </button>
             ))}
+            {group === 'ACCOUNT' && (
+              <Link
+                to="/usage#buy-credits"
+                className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 py-2 text-sm text-gray-400 transition-colors hover:bg-surface-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 md:w-full"
+              >
+                <CreditCard className="h-4 w-4" aria-hidden="true" /> Buy credits
+              </Link>
+            )}
           </nav>
         ))}
         {isLocalDev && (
@@ -103,7 +112,6 @@ export default function SettingsPage() {
         {active === 'profile'       && <ProfileSection />}
         {active === 'security'      && <SecuritySection />}
         {active === 'data'          && <YourDataSection />}
-        {active === 'billing' && PLANS_ENABLED && <BillingSection />}
         {active === 'ai'            && <AIPreferencesSection />}
         {active === 'instructions'  && <CustomInstructionsSection />}
         {active === 'appearance'    && <AppearanceSection />}
