@@ -7,7 +7,7 @@ import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { useAppDispatch, useAppSelector } from '../../../../app/hooks';
 import { showToast } from '../../../../app/uiSlice';
 import { useGetSessionsQuery, useRevokeAllSessionsMutation, useRevokeSessionMutation } from '../../settingsApi';
-import { apiErrorMessage, isNetworkError } from '../../../../utils/apiError';
+import { apiErrorMessage, asApiError, isNetworkError } from '../../../../utils/apiError';
 import type { ActiveSession } from '../../../../types/auth.types';
 
 const MOBILE = /android|iphone|ipad|mobile|potatochat/i;
@@ -43,8 +43,8 @@ export function SessionsPanel() {
       await revoke(s.id).unwrap();
       dispatch(showToast({ message: `Signed out ${s.device_name}`, type: 'success' }));
     } catch (err) {
-      // 404: it was already gone (expired, or signed out elsewhere); the refetch shows that.
-      if ((err as { status?: number }).status === 404) refetch();
+      // Already gone (expired, or signed out elsewhere): the refetch shows that.
+      if (asApiError(err).data?.code === 'SESSION_NOT_FOUND') refetch();
       else dispatch(showToast({
         message: isNetworkError(err) ? "You're offline. Reconnect and try again." : apiErrorMessage(err, "Couldn't sign that session out."),
         type: 'error',

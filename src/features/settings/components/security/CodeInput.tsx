@@ -29,7 +29,7 @@ export const CodeInput = forwardRef<HTMLInputElement, CodeInputProps>(function C
     return (
       <Input
         ref={ref} id={id} label={label} autoComplete="one-time-code" autoCapitalize="none" spellCheck={false}
-        placeholder="xxxx-xxxx" value={value} onChange={(e) => onChange(e.target.value)} error={error}
+        placeholder="xxxxx-xxxxx" value={value} onChange={(e) => onChange(e.target.value)} error={error}
         aria-invalid={!!error || undefined} className="font-mono"
       />
     );

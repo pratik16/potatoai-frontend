@@ -214,6 +214,7 @@ export function TwoFactorPanel() {
       <RegenerateCodesDialog
         open={regenOpen}
         onClose={() => setRegenOpen(false)}
+        onNotEnabled={() => { setRegenOpen(false); refetch(); }}
         onCodes={(codes) => { setRegenOpen(false); setNewCodes(codes); }}
       />
       <DisableDialog open={disableOpen} onClose={() => setDisableOpen(false)} />
@@ -221,7 +222,10 @@ export function TwoFactorPanel() {
   );
 }
 
-function RegenerateCodesDialog({ open, onClose, onCodes }: { open: boolean; onClose: () => void; onCodes: (c: string[]) => void }) {
+function RegenerateCodesDialog({ open, onClose, onCodes, onNotEnabled }: {
+  open: boolean; onClose: () => void; onCodes: (c: string[]) => void; onNotEnabled: () => void;
+}) {
+  const dispatch = useAppDispatch();
   const [regenerate, { isLoading }] = useRegenerateRecoveryCodesMutation();
   const [code, setCode]   = useState('');
   const [error, setError] = useState('');
@@ -236,9 +240,16 @@ function RegenerateCodesDialog({ open, onClose, onCodes }: { open: boolean; onCl
       const res = await regenerate({ code }).unwrap();
       onCodes(res.recovery_codes ?? []);
     } catch (err) {
-      if (asApiError(err).data?.code === 'TWO_FACTOR_INVALID_CODE') {
+      const code = asApiError(err).data?.code;
+      if (code === 'TWO_FACTOR_INVALID_CODE') {
         setError("That code didn't match. Enter the newest code your app shows.");
         setCode('');
+        return;
+      }
+      // Turned off elsewhere meanwhile: there are no codes to replace.
+      if (code === 'TWO_FACTOR_NOT_ENABLED') {
+        dispatch(showToast({ message: 'Two-step sign-in is off, so there are no recovery codes.', type: 'info' }));
+        onNotEnabled();
         return;
       }
       setError(failure(err, "Couldn't create new codes. Please try again."));

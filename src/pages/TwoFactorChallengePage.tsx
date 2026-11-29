@@ -18,6 +18,7 @@ const METHOD_LABEL: Record<TwoFactorChallengeState['method'], string> = {
   password: 'your password',
   google:   'Google',
   github:   'GitHub',
+  email:    'the link in your email',
 };
 
 /** Digits only, at most 6: authenticator apps show "123 456". */
@@ -76,7 +77,9 @@ export default function TwoFactorChallengePage() {
         ? { challenge_token: challenge.challengeToken, recovery_code: value }
         : { challenge_token: challenge.challengeToken, code: value };
       const result = await submit(body).unwrap();
-      dispatch(setCredentials(result));
+      // The email-verify paths finish with the legacy body: `access_token`, no `token`
+      // (contract phase3.md, Backend notes §1).
+      dispatch(setCredentials({ ...result, token: result.token ?? result.access_token }));
       navigate('/chat/new', { replace: true });
     } catch (err: unknown) {
       if (catchThrottle(err)) return;
@@ -150,7 +153,7 @@ export default function TwoFactorChallengePage() {
                   autoComplete="one-time-code"
                   autoCapitalize="none"
                   spellCheck={false}
-                  placeholder="xxxx-xxxx"
+                  placeholder="xxxxx-xxxxx"
                   value={recoveryCode}
                   onChange={(e) => setRecovery(e.target.value)}
                   leftIcon={<KeyRound className="h-4 w-4" />}

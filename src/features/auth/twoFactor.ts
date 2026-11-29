@@ -2,7 +2,7 @@ import type { NavigateFunction } from 'react-router-dom';
 import type { ApiErrorBody } from '../../utils/apiError';
 
 /** Which sign-in started the challenge; only changes the copy on the challenge screen. */
-export type ChallengeMethod = 'password' | 'google' | 'github';
+export type ChallengeMethod = 'password' | 'google' | 'github' | 'email';
 
 /** Router state for `/login/two-factor`. */
 export interface TwoFactorChallengeState {
@@ -39,5 +39,6 @@ export function goToTwoFactorChallenge(
     method,
     email,
   };
-  navigate(TWO_FACTOR_ROUTE, { state, replace: method === 'github' });
+  // Callback pages (GitHub, the email link) are spent: Back should not return to them.
+  navigate(TWO_FACTOR_ROUTE, { state, replace: method === 'github' || method === 'email' });
 }

@@ -59,6 +59,14 @@ export const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, Fetch
     window.location.href = '/login?session_expired=1';
   }
 
+  // Phase 3 §2: a token still signed in on an account being deleted gets 403
+  // ACCOUNT_DELETED from every route. Sign this browser out too.
+  if (result.error?.status === 403 && !isPublicAuthRequest
+      && (result.error.data as ApiErrorBody | undefined)?.code === 'ACCOUNT_DELETED') {
+    api.dispatch(clearCredentials());
+    window.location.href = '/login?account_deleted=1';
+  }
+
   routeIfEmailNotVerified(result.error, url, api.dispatch);
 
   return result;
