@@ -1,11 +1,8 @@
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { useAppSelector } from '../../../app/hooks';
 import { ThinkingBlock } from './ThinkingBlock';
 import { ModelAttribution } from './ModelAttribution';
 import { useModelLookup } from '../useModelLookup';
-
-const REMARK_PLUGINS = [remarkGfm];
+import { Markdown } from './markdown/Markdown';
 
 /** The reply being written: live from the SSE stream, or polled while recovering (F001). */
 export function TypingIndicator({ content, thinking }: { content: string; thinking: string }) {
@@ -43,7 +40,7 @@ export function TypingIndicator({ content, thinking }: { content: string; thinki
 
         {content ? (
           <div className="prose prose-invert prose-sm max-w-none">
-            <ReactMarkdown remarkPlugins={REMARK_PLUGINS}>{content}</ReactMarkdown>
+            <Markdown content={content} math="none" />
           </div>
         ) : (
           <div className="flex items-center gap-1 py-2" aria-label="Writing a reply" role="img">

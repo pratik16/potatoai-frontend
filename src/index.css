@@ -86,3 +86,30 @@
   --tw-prose-th-borders: var(--color-border-strong);
   --tw-prose-td-borders: var(--color-border-subtle);
 }
+
+/*
+ * Code highlighting (A10/U11): Prism loads with the first fenced code block, and tags
+ * tokens with these classes. Tuned for contrast on --color-bg-2 in both modes.
+ */
+:root {
+  --code-comment:  #6b6b6b;
+  --code-keyword:  #a3431f;
+  --code-string:   #2f6f3e;
+  --code-number:   #8a4b9c;
+  --code-function: #1f5f9e;
+  --code-punct:    #555555;
+}
+.dark {
+  --code-comment:  #8c8c8c;
+  --code-keyword:  #e59a77;
+  --code-string:   #9fd3a8;
+  --code-number:   #d3a8e0;
+  --code-function: #8cc2f0;
+  --code-punct:    #b3b3b3;
+}
+.prose .token.comment, .prose .token.prolog, .prose .token.doctype, .prose .token.cdata { color: var(--code-comment); font-style: italic; }
+.prose .token.keyword, .prose .token.atrule, .prose .token.important, .prose .token.selector, .prose .token.tag { color: var(--code-keyword); }
+.prose .token.string, .prose .token.char, .prose .token.attr-value, .prose .token.regex, .prose .token.inserted { color: var(--code-string); }
+.prose .token.number, .prose .token.boolean, .prose .token.constant, .prose .token.symbol, .prose .token.deleted { color: var(--code-number); }
+.prose .token.function, .prose .token.class-name, .prose .token.attr-name, .prose .token.property, .prose .token.builtin { color: var(--code-function); }
+.prose .token.punctuation, .prose .token.operator { color: var(--code-punct); }

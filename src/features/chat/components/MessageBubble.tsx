@@ -1,10 +1,6 @@
 import { memo, useState } from 'react';
 import { Paperclip } from 'lucide-react';
 import { clsx } from 'clsx';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
 import type { Message, Attachment } from '../../../types/chat.types';
 import { useAppSelector } from '../../../app/hooks';
 import { Avatar } from '../../../components/ui/Avatar';
@@ -15,11 +11,7 @@ import { MessageActions, type RegenerateTarget } from './MessageActions';
 import { UserMessageActions } from './UserMessageActions';
 import { MessageEditor } from './MessageEditor';
 import { useBranch } from '../useBranch';
-
-// Module-level so ReactMarkdown sees stable plugin arrays between renders.
-const REMARK_PLUGINS = [remarkGfm, remarkMath];
-const REHYPE_KATEX   = [[rehypeKatex, { throwOnError: false }]] as NonNullable<React.ComponentProps<typeof ReactMarkdown>['rehypePlugins']>;
-const REHYPE_NONE: NonNullable<React.ComponentProps<typeof ReactMarkdown>['rehypePlugins']> = [];
+import { Markdown } from './markdown/Markdown';
 
 /**
  * A shared chat (contract phase3.md §3) lists attachments by name and type only, with no
@@ -135,9 +127,7 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
             {isUser ? (
               <span className="whitespace-pre-wrap">{message.content}</span>
             ) : (
-              <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={mathOn ? REHYPE_KATEX : REHYPE_NONE}>
-                {message.content}
-              </ReactMarkdown>
+              <Markdown content={message.content} math={mathOn ? 'typeset' : 'source'} />
             )}
           </div>
         )}
