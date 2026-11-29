@@ -116,7 +116,8 @@ interface StreamTurn {
   /** The API refused the turn before the stream started: undo the optimistic transcript. */
   onRefused?: () => void;
   /** The stream delivered `done` (the reply is saved). `replyId` is the saved reply's id. */
-  onDone?:    (replyId: string) => void;
+  /** `memoryPending`: the done event's `memory_pending` (extraction queued), when the API sends it. */
+  onDone?:    (replyId: string, done: { memoryPending?: boolean }) => void;
 }
 
 /** F011: messages under this many characters are never read for memory (phase4.md §5). */
@@ -388,7 +389,9 @@ export function useChat() {
                   if (evt.credit_balance != null) {
                     dispatch(updateUser({ credit_balance: evt.credit_balance }));
                   }
-                  turn.onDone?.(msgId);
+                  turn.onDone?.(msgId, {
+                    memoryPending: typeof evt.memory_pending === 'boolean' ? evt.memory_pending : undefined,
+                  });
                   break;
                 }
                 case 'error': {
@@ -555,9 +558,12 @@ export function useChat() {
           };
         },
         retry: { kind: 'send', content, clientMessageId, persisted: false },
-        onDone: (replyId) => {
+        onDone: (replyId, { memoryPending }) => {
           if (newChatTitle !== null) scheduleTitleRefresh(dispatch, turnChatId, newChatTitle);
-          if (shouldCheckMemory(store.getState(), turnChatId, content, temporary)) scheduleMemoryRefresh(dispatch, turnChatId, replyId);
+          // Re-read for the "Memory updated" marker only when the extraction job was queued
+          // (done.memory_pending); an older API without the field falls back to the local guess.
+          const check = memoryPending ?? shouldCheckMemory(store.getState(), turnChatId, content, temporary);
+          if (check) scheduleMemoryRefresh(dispatch, turnChatId, replyId);
         },
       });
     },
