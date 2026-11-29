@@ -9,6 +9,7 @@ import { updateMessageById } from '../chatSlice';
 import { useSubmitFeedbackMutation } from '../chatApi';
 import type { FeedbackVote, Message } from '../../../types/chat.types';
 import { useBranch } from '../useBranch';
+import { useIsTemporaryChat } from '../useTemporaryChat';
 
 /** What Regenerate needs about this reply's place in the transcript (computed by ChatArea). */
 export interface RegenerateTarget {
@@ -91,7 +92,8 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
     : !regenSynced ? 'Saving this reply…' : 'Regenerate reply';
 
   // F006: any settled message can start a new chat. A reply still being written can't.
-  const canBranch     = !readOnly && !!chatId && isServerMessageId(msgId);
+  const temporary     = useIsTemporaryChat();
+  const canBranch     = !readOnly && !temporary && !!chatId && isServerMessageId(msgId);
   const branchBlocked = isStreaming || isBranching || message.status === 'streaming';
 
   const startRegenerate = () => {

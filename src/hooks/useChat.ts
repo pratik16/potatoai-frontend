@@ -453,7 +453,8 @@ export function useChat() {
       // F030: the first reply in a chat created by this send gets an automatic title.
       let newChatTitle: string | null = null;
       // F007: a temporary chat is never listed, titled or used for memory.
-      let temporary = !chatId && store.getState().chat.newChatTemporary;
+      // Not inside a project: a temporary chat can't belong to one.
+      let temporary = !chatId && !projectId && store.getState().chat.newChatTemporary;
 
       if (!chatId) {
         try {

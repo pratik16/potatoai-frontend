@@ -17,7 +17,9 @@ interface ShareChatDialogProps {
 
 function shareError(err: unknown, fallback: string): string {
   if (isNetworkError(err)) return "You're offline. Reconnect and try again.";
-  if (asApiError(err).data?.code === 'NOT_FOUND') return 'This chat no longer exists.';
+  const code = asApiError(err).data?.code;
+  if (code === 'NOT_FOUND') return 'This chat no longer exists.';
+  if (code === 'TEMPORARY_CHAT') return "A temporary chat can't be shared.";
   return apiErrorMessage(err, fallback);
 }
 

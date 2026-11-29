@@ -5,6 +5,7 @@ import { showToast } from '../../../app/uiSlice';
 import { isServerMessageId } from '../../../hooks/useChat';
 import type { Message } from '../../../types/chat.types';
 import { useBranch } from '../useBranch';
+import { useIsTemporaryChat } from '../useTemporaryChat';
 import { iconButton } from './MessageActions';
 
 interface UserMessageActionsProps {
@@ -21,6 +22,8 @@ export function UserMessageActions({ message, onEdit }: UserMessageActionsProps)
   const chatId      = useAppSelector((s) => s.chat.activeChatId);
   const isStreaming = useAppSelector((s) => s.streaming.isStreaming);
   const { branchFrom, isBranching } = useBranch();
+  // F007: a temporary chat can't be copied into a new chat (Edit and Branch both do that).
+  const temporary   = useIsTemporaryChat();
 
   const msgId   = message._id ?? message.id;
   // Right after a send the message carries its optimistic id until the refetch lands.
@@ -50,6 +53,7 @@ export function UserMessageActions({ message, onEdit }: UserMessageActionsProps)
       <button type="button" onClick={copy} aria-label="Copy message" title="Copy message" className={iconButton}>
         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
+      {!temporary && (<>
       <button
         type="button"
         onClick={() => { if (!blocked) onEdit(); }}
@@ -71,6 +75,7 @@ export function UserMessageActions({ message, onEdit }: UserMessageActionsProps)
       >
         <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
+      </>)}
     </div>
   );
 }

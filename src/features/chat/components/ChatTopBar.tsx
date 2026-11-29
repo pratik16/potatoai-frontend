@@ -24,6 +24,8 @@ export function ChatTopBar({ title, chat }: { title: string; chat?: ChatDetail }
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const shared  = chat?.share ?? null;
+  // F007: temporary chats can't be shared or moved (the API answers 409 TEMPORARY_CHAT).
+  const temporary = chat?.temporary === true;
   const updated = shared ? timeAgo(shared.updated_at) : null;
 
   useEffect(() => {
@@ -55,6 +57,7 @@ export function ChatTopBar({ title, chat }: { title: string; chat?: ChatDetail }
         <button type="button" aria-label="Rename chat" title="Rename chat" className={clsx(iconBtn, 'hidden sm:inline-flex')}>
           <Pencil className="h-4 w-4" aria-hidden="true" />
         </button>
+        {!temporary && (<>
         <button
           type="button"
           onClick={() => setShareOpen(true)}
@@ -105,6 +108,7 @@ export function ChatTopBar({ title, chat }: { title: string; chat?: ChatDetail }
             </div>
           )}
         </div>
+        </>)}
         <CreditPill />
       </div>
 

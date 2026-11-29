@@ -8,6 +8,7 @@ import { useGetChatQuery } from '../features/chat/chatApi';
 import { ChatTopBar } from '../features/chat/components/ChatTopBar';
 import { ChatArea } from '../features/chat/components/ChatArea';
 import { MessageInput } from '../features/chat/components/MessageInput';
+import { TemporaryChatBanner } from '../features/chat/components/TemporaryChat';
 import { Spinner } from '../components/ui/Spinner';
 import { pollImageAsset, useChat } from '../hooks/useChat';
 import type { SendOnOpen } from '../features/chat/useBranch';
@@ -88,6 +89,11 @@ export default function ChatPage() {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <ChatTopBar title={data?.title ?? 'Chat'} chat={data} />
+      {data?.temporary && (
+        <div className="border-b border-surface-3 px-4 py-2">
+          <TemporaryChatBanner className="mx-auto max-w-3xl" />
+        </div>
+      )}
       <ChatArea />
       <MessageInput />
     </div>

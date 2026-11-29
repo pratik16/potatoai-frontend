@@ -48,6 +48,11 @@ export function MoveToProjectDialog({ open, onClose, chatId, currentProjectId }:
         refetch();
         return;
       }
+      if (code === 'TEMPORARY_CHAT') {
+        dispatch(showToast({ message: "A temporary chat can't be moved into a project.", type: 'error' }));
+        onClose();
+        return;
+      }
       dispatch(showToast({
         message: isNetworkError(err) ? "You're offline. Reconnect and try again." : apiErrorMessage(err, "Couldn't move the chat."),
         type: 'error',

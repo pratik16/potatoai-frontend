@@ -22,6 +22,7 @@ function branchError(err: unknown): string {
   switch (asApiError(err).data?.code) {
     case 'BRANCH_INVALID_MESSAGE': return "That message can't be branched from. Wait for it to finish, then try again.";
     case 'NOT_FOUND':              return 'That message or chat no longer exists.';
+    case 'TEMPORARY_CHAT':         return "A temporary chat can't be copied into a new chat.";
   }
   return apiErrorMessage(err, "Couldn't create the new chat. Please try again.");
 }
