@@ -66,7 +66,7 @@ function FileRow({
         )}
         {file.truncated && (
           <p className="text-xs text-amber-600/90" data-testid="attachment-truncated">
-            Truncated: the AI reads the first 50,000 characters
+            Truncated: the AI reads only the first part (50,000 characters, or 500 rows)
           </p>
         )}
       </div>

@@ -33,7 +33,7 @@ function AttachmentNames({ attachments }: { attachments: Attachment[] }) {
               data-testid="attachment-truncated"
               className="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-[11px]"
               style={{ color: 'var(--color-warning-text, #b45309)' }}
-              title="The file is longer than 50,000 characters. The AI read only the first 50,000."
+              title="The file is longer than the AI can read at once (50,000 characters, or 500 rows of a spreadsheet). It read only the first part."
             >
               truncated
             </span>
