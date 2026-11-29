@@ -10,7 +10,7 @@ import { ChatArea } from '../features/chat/components/ChatArea';
 import { MessageInput } from '../features/chat/components/MessageInput';
 import { TemporaryChatBanner } from '../features/chat/components/TemporaryChat';
 import { Spinner } from '../components/ui/Spinner';
-import { pollImageAsset, useChat } from '../hooks/useChat';
+import { isServerMessageId, pollImageAsset, useChat } from '../hooks/useChat';
 import type { SendOnOpen } from '../features/chat/useBranch';
 import { isPollingChat, startReplyPolling, stopReplyPolling, wasSettled } from '../features/chat/replyPolling';
 import { resetStream } from '../features/chat/streamingSlice';
@@ -32,8 +32,17 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (data) {
-      dispatch(setActiveChat(data.id ?? data._id));
-      dispatch(setMessages({ messages: data.messages, has_more: data.has_more }));
+      const id = data.id ?? data._id;
+      // A new chat's first read can land before this tab's send is saved: keep the
+      // optimistic messages (client ids) the read doesn't have yet, or the user's own
+      // message would vanish until the reply ends.
+      const { chat, streaming } = store.getState();
+      const pending = streaming.isStreaming && streaming.chatId === id
+        ? chat.activeMessages.filter((m) => m.chat_id === id && !isServerMessageId(m._id ?? m.id)
+          && !data.messages.some((d) => d.role === m.role && d.content === m.content))
+        : [];
+      dispatch(setActiveChat(id));
+      dispatch(setMessages({ messages: [...data.messages, ...pending], has_more: data.has_more }));
 
       // F001: opened (or reloaded) while a reply is still being written. Follow it by
       // polling, unless this tab is already streaming or polling something.
@@ -53,8 +62,12 @@ export default function ChatPage() {
         });
       }
     }
-    return () => { dispatch(setActiveChat(null)); };
   }, [data, token, dispatch, store]);
+
+  // Leaving this chat (another chat, or another page) empties the transcript. Only then:
+  // a re-read of the same chat must not blank it, or the optimistic first message of a
+  // new chat vanishes until the reply ends and the reader's scroll position is lost.
+  useEffect(() => () => { dispatch(setActiveChat(null)); }, [chatId, dispatch]);
 
   // F006 Edit: the branch chat opens with the edited text in router state. Send it once,
   // after the copied transcript is on screen, then drop it from history so a reload or

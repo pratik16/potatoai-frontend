@@ -1,3 +1,4 @@
+import { isServerMessageId } from '../streamErrors';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -73,13 +74,21 @@ export function ChatArea() {
   // releases it; reaching the bottom again, or "Jump to latest", re-attaches it.
   const stuckRef = useRef(true);
   const [stuck, setStuckState] = useState(true);
+  // While the reader is away from the bottom, the content never gets shorter under them:
+  // when the live reply settles into the list its row starts at an estimated height, and
+  // without this floor the browser would clamp the scroll to the new bottom.
+  const [floor, setFloor] = useState(0);
   const setStuck = useCallback((v: boolean) => {
     if (stuckRef.current === v) return;
     stuckRef.current = v;
     setStuckState(v);
+    setFloor(v ? 0 : parentRef.current?.scrollHeight ?? 0);
   }, []);
   // True while a scroll we started is landing, so its scroll events don't read as the user's.
   const programmaticRef = useRef(false);
+  // When the reader last scrolled, dragged, swiped or pressed a key here. Only their own
+  // move to the bottom resumes following, never the content changing size under them.
+  const lastInputRef = useRef(0);
 
   const scrollToBottom = useCallback((smooth = false) => {
     const el = parentRef.current;
@@ -103,6 +112,13 @@ export function ChatArea() {
     overscan: 6,
     getItemKey: (index) => messages[index]?._id ?? messages[index]?.id ?? index,
   });
+  // The virtualizer keeps the view still when a row above it changes height (older pages,
+  // late-measured bubbles). The last row is the exception: it is the reply that just
+  // settled out of the live indicator, and the reader may be partway down it. Nudging the
+  // scroll by its growth would carry them off the text they are reading (U08).
+  rowVirtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => (
+    item.index !== instance.options.count - 1 && item.start < (instance.scrollOffset ?? 0)
+  );
 
   const loadOlder = useCallback(() => {
     const el = parentRef.current;
@@ -130,20 +146,24 @@ export function ChatArea() {
     if (!el) return;
     if (el.scrollTop < LOAD_MORE_THRESHOLD_PX) loadOlder();
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const byReader = Date.now() - lastInputRef.current < 1_500;
     if (distance <= AT_BOTTOM_PX) {
       programmaticRef.current = false;
-      setStuck(true);
-    } else if (!programmaticRef.current) {
+      if (byReader || stuckRef.current) setStuck(true);
+    } else if (!programmaticRef.current && byReader) {
       setStuck(false);
     }
   }, [loadOlder, setStuck]);
 
   // Any direct input means the reader is steering: their scroll events count from here.
-  const userInput = useCallback(() => { programmaticRef.current = false; }, []);
-  const handleWheel = useCallback((e: React.WheelEvent) => {
+  const userInput = useCallback(() => {
     programmaticRef.current = false;
+    lastInputRef.current = Date.now();
+  }, []);
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    userInput();
     if (e.deltaY < 0) setStuck(false);
-  }, [setStuck]);
+  }, [setStuck, userInput]);
 
   // Reconciles the transcript growing for one of two reasons:
   //  - an older page was prepended above the viewport -> hold the reading position
@@ -164,9 +184,11 @@ export function ChatArea() {
     }
     if (targetRef.current) return;
 
-    // The reader's own send always brings them down to it.
+    // The reader's own send (still optimistic, a client id) always brings them down to
+    // it. A user message that arrives from a re-read of the chat is not a new send.
     const last = messages[messages.length - 1];
-    if (prevCount !== 0 && last?.role !== 'user' && !stuckRef.current) return;
+    const ownSend = last?.role === 'user' && !isServerMessageId(last._id ?? last.id);
+    if (prevCount !== 0 && !ownSend && !stuckRef.current) return;
     setStuck(true);
     programmaticRef.current = true;
     rowVirtualizer.scrollToIndex(messages.length - 1, {
@@ -185,6 +207,7 @@ export function ChatArea() {
   useEffect(() => {
     stuckRef.current = true;
     setStuckState(true);
+    setFloor(0);
     targetPagesRef.current = 0;
   }, [chatId]);
 
@@ -240,9 +263,10 @@ export function ChatArea() {
         onKeyDown={userInput}
         onPointerDown={userInput}
         data-testid="chat-scroll"
+        data-following={stuck}
         className="flex-1 overflow-y-auto px-4 py-4 [overflow-anchor:none]"
       >
-        <div className="mx-auto max-w-3xl">
+        <div className="mx-auto max-w-3xl" style={floor ? { minHeight: floor - 32 } : undefined}>
           {isLoadingOlder && (
             <div className="flex justify-center py-3">
               <Spinner className="h-5 w-5" />
@@ -285,7 +309,7 @@ export function ChatArea() {
         </div>
       </div>
 
-      {!stuck && messages.length > 0 && (
+      {!stuck && (messages.length > 0 || showLiveReply) && (
         <button
           type="button"
           onClick={jumpToLatest}
