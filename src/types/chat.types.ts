@@ -167,6 +167,8 @@ export interface ChatState {
   outOfCredits:   boolean;
   /** The last failed send, shown above the input with the action that fixes it (replica U03). */
   streamError:    ChatStreamError | null;
+  /** F007: the next new chat is created temporary (the toggle on the new-chat screen). */
+  newChatTemporary: boolean;
 }
 
 /**

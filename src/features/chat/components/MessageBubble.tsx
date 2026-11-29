@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
-import { Paperclip } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Paperclip, Brain, ScrollText } from 'lucide-react';
 import { clsx } from 'clsx';
 import type { Message, Attachment } from '../../../types/chat.types';
 import { useAppSelector } from '../../../app/hooks';
@@ -14,11 +15,12 @@ import { useBranch } from '../useBranch';
 import { Markdown } from './markdown/Markdown';
 
 /**
- * A shared chat (contract phase3.md §3) lists attachments by name and type only, with no
- * file URL: show those as labels instead of broken images.
+ * Files other than shown images, by name. A shared chat (contract phase3.md §3) lists
+ * every attachment this way (no file URL). Phase 4 §3: a file whose text was cut at
+ * 50,000 characters says so, since the model only read the start of it.
  */
 function AttachmentNames({ attachments }: { attachments: Attachment[] }) {
-  const named = attachments.filter((a) => !a.s3_url);
+  const named = attachments.filter((a) => !a.s3_url || !a.mime_type?.startsWith('image/'));
   if (!named.length) return null;
   return (
     <ul className="mb-2 flex flex-wrap justify-end gap-2" aria-label="Attachments">
@@ -26,9 +28,32 @@ function AttachmentNames({ attachments }: { attachments: Attachment[] }) {
         <li key={i} className="flex max-w-full items-center gap-1.5 rounded-lg border border-surface-3 bg-surface-1 px-2.5 py-1 text-xs text-gray-400">
           <Paperclip className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span className="truncate">{a.filename}</span>
+          {a.truncated && (
+            <span
+              data-testid="attachment-truncated"
+              className="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-[11px]"
+              style={{ color: 'var(--color-warning-text, #b45309)' }}
+              title="The file is longer than 50,000 characters. The AI read only the first 50,000."
+            >
+              truncated
+            </span>
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** F011: the turn saved or removed a memory (phase4.md §5). Links to where memories are managed. */
+function MemoryMarker() {
+  return (
+    <Link
+      to="/settings?section=memory"
+      data-testid="memory-updated"
+      className="mt-1 inline-flex items-center gap-1 rounded text-xs text-gray-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
+    >
+      <Brain className="h-3 w-3" aria-hidden="true" /> Memory updated
+    </Link>
   );
 }
 
@@ -57,13 +82,15 @@ interface MessageBubbleProps {
   regenerate?: RegenerateTarget | null;
   /** Shared-chat view: no rating, no regenerate. */
   readOnly?:   boolean;
+  /** Opened from a search result (phase4.md §1): ringed for a few seconds. */
+  highlighted?: boolean;
 }
 
 /**
  * Memoised: ChatArea re-renders on every streamed token, and none of that touches
  * the settled bubbles above the typing indicator.
  */
-export const MessageBubble = memo(function MessageBubble({ message, regenerate, readOnly = false }: MessageBubbleProps) {
+export const MessageBubble = memo(function MessageBubble({ message, regenerate, readOnly = false, highlighted = false }: MessageBubbleProps) {
   const user = useAppSelector((s) => s.auth.user);
   // A03 "Math rendering". Undefined (an older stored session) means the API default: on.
   // Off still parses $…$ with remark-math, so the source is shown verbatim as code
@@ -77,8 +104,41 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
   const { editAndSend } = useBranch();
   const msgId = message._id ?? message.id;
 
+  // G03 (phase4.md §4): the chat continued from a summary opens with it, as its own card.
+  if (message.kind === 'summary') {
+    return (
+      <section
+        data-message-role={message.role}
+        data-message-id={msgId}
+        data-testid="summary-card"
+        aria-labelledby={`summary-${msgId}`}
+        className={clsx(
+          'mb-6 rounded-xl border border-surface-3 bg-surface-1 p-4 transition-shadow',
+          highlighted && 'ring-2 ring-potato-500',
+        )}
+      >
+        <h3 id={`summary-${msgId}`} className="mb-2 flex items-center gap-2 text-sm font-medium text-white">
+          <ScrollText className="h-4 w-4 text-potato-500" aria-hidden="true" /> Summary of the previous chat
+        </h3>
+        <p className="mb-3 text-xs text-gray-500">The model reads this summary in place of the earlier messages.</p>
+        <div className="prose prose-invert prose-sm max-w-none">
+          <Markdown content={message.content} math={mathOn ? 'typeset' : 'source'} />
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <div data-message-role={message.role} className={clsx('group mb-6 flex gap-3', isUser && 'flex-row-reverse')}>
+    <div
+      data-message-role={message.role}
+      data-message-id={msgId}
+      data-highlighted={highlighted || undefined}
+      className={clsx(
+        'group mb-6 flex gap-3 rounded-xl transition-shadow',
+        isUser && 'flex-row-reverse',
+        highlighted && 'ring-2 ring-potato-500 ring-offset-4 ring-offset-surface-0',
+      )}
+    >
       {isUser ? (
         <Avatar src={user?.avatar_url} name={user?.full_name ?? user?.username} size="sm" />
       ) : (
@@ -158,6 +218,7 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
           </div>
         )}
 
+        {!isUser && !readOnly && message.memory_updated && <MemoryMarker />}
         {!isUser && <MessageActions message={message} regenerate={regenerate} readOnly={readOnly} />}
         {isUser && !readOnly && !editing && <UserMessageActions message={message} onEdit={() => setEditing(true)} />}
       </div>

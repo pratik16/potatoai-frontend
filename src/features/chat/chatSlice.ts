@@ -16,6 +16,7 @@ const initialState: ChatState = {
   hasMoreMessages: false,
   outOfCredits:    false,
   streamError:     null,
+  newChatTemporary: false,
 };
 
 /** A single fetched page of transcript, newest-page-first per the `GET /chats/{id}` contract. */
@@ -108,6 +109,10 @@ const chatSlice = createSlice({
     setStreamError: (state, action: PayloadAction<ChatStreamError | null>) => {
       state.streamError = action.payload;
     },
+    /** F007: stays as set for the session (like the toggle it mirrors), until switched off. */
+    setNewChatTemporary: (state, action: PayloadAction<boolean>) => {
+      state.newChatTemporary = action.payload;
+    },
   },
 });
 
@@ -129,6 +134,7 @@ export const {
   clearMessages,
   setOutOfCredits,
   setStreamError,
+  setNewChatTemporary,
 } = chatSlice.actions;
 
 export default chatSlice.reducer;

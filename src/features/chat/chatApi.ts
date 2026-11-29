@@ -1,7 +1,7 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import type {
   ChatMeta, ChatDetail, FeedbackVote, CostEstimate, CostEstimateRequest, ShareResponse,
-  ChatShareInfo, BranchRequest, BranchResponse,
+  ChatShareInfo, BranchRequest, BranchResponse, ChatSearchResponse, ContinueSummaryResponse,
 } from '../../types/chat.types';
 import type { AiModel } from '../../types/model.types';
 import { baseQueryWithReauth } from '../../utils/baseQuery';
@@ -14,7 +14,7 @@ interface PaginatedChats {
 export const chatApi = createApi({
   reducerPath: 'chatApi',
   baseQuery:   baseQueryWithReauth,
-  tagTypes: ['Chat', 'Messages', 'Models', 'Share'],
+  tagTypes: ['Chat', 'Messages', 'Models', 'Share', 'Search'],
   endpoints: (builder) => ({
     getChats: builder.query<ChatMeta[], { page?: number; per_page?: number; search?: string; starred?: boolean; project_id?: string } | void>({
       query: (params) => {
@@ -40,17 +40,40 @@ export const chatApi = createApi({
       },
       providesTags: (_r, _e, { id }) => [{ type: 'Chat', id }, { type: 'Messages', id }],
     }),
-    createChat: builder.mutation<ChatMeta, { title?: string; model?: string; project_id?: string | null }>({
+    /**
+     * Server search across the caller's chats (phase4.md §1): titles and message text, one
+     * best match per chat, with a `<mark>`ed snippet. Temporary chats are never included.
+     * 422 SEARCH_QUERY_INVALID (q not 2-200 chars), 429 rate limited (60/min).
+     */
+    searchChats: builder.query<ChatSearchResponse, { q: string; limit?: number; cursor?: string | null }>({
+      query: ({ q, limit = 20, cursor }) => {
+        const p = new URLSearchParams({ q, limit: String(limit) });
+        if (cursor) p.set('cursor', cursor);
+        return `/chats/search?${p}`;
+      },
+      // A chat renamed or deleted elsewhere drops out of the next search.
+      providesTags: ['Search'],
+      keepUnusedDataFor: 30,
+    }),
+    createChat: builder.mutation<ChatMeta, { title?: string; model?: string; project_id?: string | null; temporary?: boolean }>({
       query: (body) => ({ url: '/chats', method: 'POST', body }),
       invalidatesTags: ['Chat'],
     }),
     updateChat: builder.mutation<ChatMeta, { id: string; title?: string; system_prompt?: string | null; model?: string }>({
       query: ({ id, ...body }) => ({ url: `/chats/${id}`, method: 'PATCH', body }),
-      invalidatesTags: (_r, _e, { id }) => [{ type: 'Chat', id }],
+      invalidatesTags: (_r, _e, { id }) => [{ type: 'Chat', id }, 'Search'],
     }),
     deleteChat: builder.mutation<void, string>({
       query: (id) => ({ url: `/chats/${id}`, method: 'DELETE' }),
-      invalidatesTags: ['Chat'],
+      invalidatesTags: ['Chat', 'Search'],
+    }),
+    /**
+     * G03 (phase4.md §4): a new chat that starts with a summary of this one, written by a
+     * house-cost model. 201 `{chat}`. 409 TEMPORARY_CHAT, 429 rate limited (10/hour).
+     */
+    continueSummary: builder.mutation<ContinueSummaryResponse, string>({
+      query: (id) => ({ url: `/chats/${id}/continue-summary`, method: 'POST' }),
+      invalidatesTags: [{ type: 'Chat', id: 'LIST' }],
     }),
     toggleStar: builder.mutation<{ starred: boolean }, string>({
       query: (id) => ({ url: `/chats/${id}/star`, method: 'PATCH' }),
@@ -150,7 +173,9 @@ export const {
   useGetChatsQuery,
   useGetChatQuery,
   useLazyGetChatQuery,
+  useSearchChatsQuery,
   useCreateChatMutation,
+  useContinueSummaryMutation,
   useUpdateChatMutation,
   useDeleteChatMutation,
   useToggleStarMutation,

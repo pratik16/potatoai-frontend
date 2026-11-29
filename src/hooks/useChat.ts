@@ -20,6 +20,7 @@ import { settingsApi } from '../features/settings/settingsApi';
 import { errorCopy, RETRYABLE, isServerMessageId } from '../features/chat/streamErrors';
 import { pollSoon, requestStop, startReplyPolling } from '../features/chat/replyPolling';
 import { scheduleTitleRefresh } from '../features/chat/titleRefresh';
+import { scheduleMemoryRefresh } from '../features/chat/memoryRefresh';
 import type { Message, StreamRetry } from '../types/chat.types';
 
 export { STREAM_ERRORS } from '../features/chat/streamErrors';
@@ -114,8 +115,18 @@ interface StreamTurn {
   retry:      StreamRetry;
   /** The API refused the turn before the stream started: undo the optimistic transcript. */
   onRefused?: () => void;
-  /** The stream delivered `done` (the reply is saved). */
-  onDone?:    () => void;
+  /** The stream delivered `done` (the reply is saved). `replyId` is the saved reply's id. */
+  onDone?:    (replyId: string) => void;
+}
+
+/** F011: messages under this many characters are never read for memory (phase4.md §5). */
+const MEMORY_MIN_CHARS = 20;
+
+/** Whether the background memory job may have looked at this turn (memory on, not temporary). */
+function shouldCheckMemory(state: RootState, chatId: string, content: string, createdTemporary: boolean): boolean {
+  if (createdTemporary || state.auth.user?.memory_enabled === false) return false;
+  if (content.trim().length < MEMORY_MIN_CHARS) return false;
+  return chatApi.endpoints.getChat.select({ id: chatId })(state).data?.temporary !== true;
 }
 
 export function useChat() {
@@ -364,6 +375,9 @@ export function useChat() {
                     model_name: evt.model_name ?? routed?.model_name ?? null,
                     requested_model: evt.requested_model ?? routed?.requested_model ?? null,
                     route_reason: evt.route_reason ?? routed?.route_reason ?? null,
+                    // Phase 4 §4 / §5. Old API builds send neither.
+                    context_dropped_turns: evt.context?.dropped_turns ?? null,
+                    memory_updated: evt.memory_updated === true,
                   };
                   dispatch(addMessage(assistantMsg));
                   if (evt.image_asset_id) {
@@ -373,7 +387,7 @@ export function useChat() {
                   if (evt.credit_balance != null) {
                     dispatch(updateUser({ credit_balance: evt.credit_balance }));
                   }
-                  turn.onDone?.();
+                  turn.onDone?.(msgId);
                   break;
                 }
                 case 'error': {
@@ -438,13 +452,18 @@ export function useChat() {
 
       // F030: the first reply in a chat created by this send gets an automatic title.
       let newChatTitle: string | null = null;
+      // F007: a temporary chat is never listed, titled or used for memory.
+      let temporary = !chatId && store.getState().chat.newChatTemporary;
 
       if (!chatId) {
         try {
           const res = await fetch('/api/chats', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
-            body:    JSON.stringify({ title: content.slice(0, 60), model: selectedModel, project_id: projectId }),
+            body:    JSON.stringify({
+              title: content.slice(0, 60), model: selectedModel, project_id: projectId,
+              ...(temporary ? { temporary: true } : {}),
+            }),
           });
           if (!res.ok) {
             const body: ApiErrorBody = await res.json().catch(() => ({}));
@@ -457,10 +476,12 @@ export function useChat() {
           }
           const chat = await res.json();
           chatId = chat.id ?? chat._id;
-          newChatTitle = chat.title ?? content.slice(0, 60);
+          // An older API ignores `temporary`: then the chat is an ordinary one.
+          temporary = chat.temporary === true;
+          newChatTitle = temporary ? null : chat.title ?? content.slice(0, 60);
           dispatch(setActiveChat(chatId));
           dispatch(setStreamChat(chatId!));
-          dispatch(prependChat({ ...chat, id: chatId, _id: chatId }));
+          if (!temporary) dispatch(prependChat({ ...chat, id: chatId, _id: chatId }));
           navigate(`/chat/${chatId}`, { replace: true });
         } catch {
           dispatch(resetStream());
@@ -533,9 +554,10 @@ export function useChat() {
           };
         },
         retry: { kind: 'send', content, clientMessageId, persisted: false },
-        onDone: newChatTitle !== null
-          ? () => scheduleTitleRefresh(dispatch, turnChatId, newChatTitle!)
-          : undefined,
+        onDone: (replyId) => {
+          if (newChatTitle !== null) scheduleTitleRefresh(dispatch, turnChatId, newChatTitle);
+          if (shouldCheckMemory(store.getState(), turnChatId, content, temporary)) scheduleMemoryRefresh(dispatch, turnChatId, replyId);
+        },
       });
     },
     [token, activeChatId, selectedModel, dispatch, navigate, store, runTurn],
