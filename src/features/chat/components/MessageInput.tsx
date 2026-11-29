@@ -10,6 +10,7 @@ import { ModelSelector } from './ModelSelector';
 import { ChatErrorNotice } from './ChatErrorNotice';
 import { ReplyRecoveryBanner } from './ReplyRecoveryBanner';
 import { CostHint } from './CostHint';
+import { MemoryNotice } from '../../memory/MemoryNotice';
 import { useCostEstimate } from '../useCostEstimate';
 import { ATTACHMENT_ACCEPT, ATTACHMENT_TYPES_LABEL, attachmentLabel, isAcceptedFile } from '../attachmentTypes';
 
@@ -155,6 +156,7 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
   return (
     <div className={variant === 'docked' ? 'border-t border-surface-3 px-4 py-3' : ''}>
       <div className="mx-auto max-w-3xl">
+        <MemoryNotice />
         <ReplyRecoveryBanner />
         <ChatErrorNotice
           onRetry={(retry) => retryTurn(retry, projectId)}

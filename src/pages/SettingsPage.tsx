@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { User, Shield, CreditCard, Bot, Palette, Bell, Users, FileText, MessageSquareText, Database } from 'lucide-react';
+import { User, Shield, CreditCard, Bot, Palette, Bell, Users, FileText, MessageSquareText, Database, Brain } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ProfileSection }        from '../features/settings/components/ProfileSection';
 import { SecuritySection }       from '../features/settings/components/SecuritySection';
@@ -9,6 +9,7 @@ import { CustomInstructionsSection } from '../features/settings/components/Custo
 import { AppearanceSection }     from '../features/settings/components/AppearanceSection';
 import { NotificationsSection }  from '../features/settings/components/NotificationsSection';
 import { YourDataSection }       from '../features/settings/components/YourDataSection';
+import { MemorySection }         from '../features/memory/MemorySection';
 import { isLocalDev } from '../utils/env';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
@@ -18,6 +19,7 @@ const NAV = [
   { id: 'data',         label: 'Your data',        icon: Database,   group: 'ACCOUNT'      },
   { id: 'ai',           label: 'AI Models',        icon: Bot,        group: 'PREFERENCES'  },
   { id: 'instructions', label: 'Custom instructions', icon: MessageSquareText, group: 'PREFERENCES' },
+  { id: 'memory',       label: 'Memory',           icon: Brain,      group: 'PREFERENCES'  },
   { id: 'appearance',   label: 'Appearance',       icon: Palette,    group: 'PREFERENCES'  },
   { id: 'notifications',label: 'Notifications',    icon: Bell,       group: 'PREFERENCES'  },
 ] as const;
@@ -114,6 +116,7 @@ export default function SettingsPage() {
         {active === 'data'          && <YourDataSection />}
         {active === 'ai'            && <AIPreferencesSection />}
         {active === 'instructions'  && <CustomInstructionsSection />}
+        {active === 'memory'        && <MemorySection />}
         {active === 'appearance'    && <AppearanceSection />}
         {active === 'notifications' && <NotificationsSection />}
       </div>

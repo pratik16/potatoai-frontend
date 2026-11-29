@@ -1,42 +1,16 @@
-import { useId } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { updateUser } from '../../auth/authSlice';
 import { showToast } from '../../../app/uiSlice';
 import { useUpdateSettingsMutation as useUpdateProfileMutation } from '../settingsApi';
 import type { User } from '../../../types/auth.types';
-
-interface ToggleRowProps { label: string; desc?: string; checked: boolean; onChange: (v: boolean) => void; }
-
-function ToggleRow({ label, desc, checked, onChange }: ToggleRowProps) {
-  const labelId = useId();
-  const descId  = useId();
-  return (
-    <div className="flex items-center justify-between gap-4 py-3 border-b border-surface-3 last:border-0">
-      <div>
-        <p id={labelId} className="text-sm font-medium text-white">{label}</p>
-        {desc && <p id={descId} className="text-xs text-gray-500">{desc}</p>}
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-labelledby={labelId}
-        aria-describedby={desc ? descId : undefined}
-        onClick={() => onChange(!checked)}
-        className={`h-5 w-9 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 focus-visible:ring-offset-2 ${checked ? 'bg-potato-600' : 'bg-surface-3'}`}
-      >
-        <span className={`block h-4 w-4 translate-x-0.5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-4' : ''}`} />
-      </button>
-    </div>
-  );
-}
+import { ToggleRow } from './ToggleRow';
 
 type ToggleKey = 'lightweight_image_model' | 'show_token_count' | 'math_rendering';
 
 /**
- * Only settings the app actually honours are shown (replica A03). Memory, Extended
- * thinking, Mermaid and Streaming had no effect anywhere, so they are hidden; their
- * stored keys and the API that accepts them are left alone so older clients keep working.
+ * Only settings the app actually honours are shown (replica A03). Extended thinking,
+ * Mermaid and Streaming had no effect anywhere, so they are hidden; their stored keys
+ * and the API that accepts them are left alone. Memory has its own section (phase 4 §5).
  */
 export function AIPreferencesSection() {
   const dispatch = useAppDispatch();
