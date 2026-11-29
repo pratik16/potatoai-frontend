@@ -11,6 +11,7 @@ import { Spinner } from '../../../components/ui/Spinner';
 import { useLazyGetChatQuery } from '../chatApi';
 import { prependMessages } from '../chatSlice';
 import { showToast } from '../../../app/uiSlice';
+import { MESSAGE_PARAM } from '../searchTarget';
 
 const PAGE_SIZE = 50;
 // Fetch the next page a little before the user hits the physical top, so
@@ -21,9 +22,6 @@ const AT_BOTTOM_PX = 8;
 // Search (phase4.md §1) opens a message that may be far back: page at most this far for it.
 const MAX_TARGET_PAGES = 20;
 const HIGHLIGHT_MS = 4_000;
-
-/** The `?m=` search param: the message a search result opened (phase4.md §1). */
-export const MESSAGE_PARAM = 'm';
 
 export function ChatArea() {
   const { chatId }   = useParams<{ chatId: string }>();

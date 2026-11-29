@@ -1,6 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, ChevronLeft, Star, FolderKanban } from 'lucide-react';
+import { Plus, Search, ChevronLeft, Star, FolderKanban, X, WifiOff } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
@@ -10,6 +10,9 @@ import { ProjectSidebarSection } from '../../features/projects/components/Projec
 import { BrandLogo } from '../BrandLogo';
 import { SidebarChatItem } from './SidebarChatItem';
 import { SidebarFooter } from './SidebarFooter';
+import {
+  ChatSearchResults, SEARCH_DEBOUNCE_MS, SEARCH_MAX_CHARS, SEARCH_MIN_CHARS,
+} from '../../features/chat/components/ChatSearchResults';
 
 export function Sidebar() {
   const location     = useLocation();
@@ -17,15 +20,26 @@ export function Sidebar() {
   const open         = useAppSelector((s) => s.ui.sidebarOpen);
   const user         = useAppSelector((s) => s.auth.user);
   const activeChatId = useAppSelector((s) => s.chat.activeChatId);
+  const isOnline     = useAppSelector((s) => s.ui.isOnline);
   const [search, setSearch] = useState('');
+  // F003 (phase4.md §1): the server is asked 300ms after typing stops, from 2 characters.
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const t = window.setTimeout(() => setQuery(search.trim()), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(t);
+  }, [search]);
+  const serverSearch = isOnline && query.length >= SEARCH_MIN_CHARS;
 
   const { data: allChats = [] } = useGetChatsQuery();
 
+  // Under 2 characters, or offline: filter the loaded titles here.
   const chats = useMemo(() => {
     const unscoped = allChats.filter((c) => !c.project_id);
-    if (!search.trim()) return unscoped;
-    return unscoped.filter((c) => (c.title || '').toLowerCase().includes(search.toLowerCase()));
+    const term = search.trim().toLowerCase();
+    if (!term) return unscoped;
+    return unscoped.filter((c) => (c.title || '').toLowerCase().includes(term));
   }, [allChats, search]);
+  const closeOnPhone = () => { if (window.innerWidth < 768) dispatch(setSidebarOpen(false)); };
 
   const starred   = chats.filter((c) => c.starred);
   const today     = chats.filter((c) => !c.starred && c.last_message_at && isToday(c.last_message_at));
@@ -79,19 +93,41 @@ export function Sidebar() {
 
       {/* Search */}
       <div className="shrink-0 px-2 pb-2">
-        <div className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm text-gray-500">
-          <Search className="h-3.5 w-3.5 shrink-0" />
+        <div role="search" className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm text-gray-500 focus-within:ring-2 focus-within:ring-potato-500">
+          <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <input
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search chats..."
-            className="flex-1 bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none"
+            onKeyDown={(e) => { if (e.key === 'Escape') setSearch(''); }}
+            placeholder="Search chats and messages"
+            aria-label="Search chats and messages"
+            maxLength={SEARCH_MAX_CHARS}
+            data-testid="sidebar-search"
+            className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder-gray-500 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              title="Clear search"
+              className="rounded text-gray-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
+        {!isOnline && search.trim().length >= SEARCH_MIN_CHARS && (
+          <p className="mt-1 flex items-center gap-1.5 px-1 text-xs text-gray-500" data-testid="search-offline">
+            <WifiOff className="h-3 w-3 shrink-0" aria-hidden="true" /> Offline: matching chat titles only.
+          </p>
+        )}
       </div>
 
       {/* Chat list */}
       <div className="min-h-0 flex-1 overflow-y-auto px-2">
+        {serverSearch ? <ChatSearchResults q={query} onOpen={closeOnPhone} /> : (<>
         {starred.length > 0 && (
           <>
             <p className="mb-1 mt-2 flex items-center gap-1 px-1 text-xs font-semibold uppercase tracking-widest text-gray-600">
@@ -121,6 +157,7 @@ export function Sidebar() {
         {chats.length === 0 && search && (
           <p className="mt-4 px-2 text-xs text-gray-600">No chats matching &ldquo;{search}&rdquo;</p>
         )}
+        </>)}
       </div>
 
       <SidebarFooter user={user} />
