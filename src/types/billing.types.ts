@@ -22,6 +22,8 @@ export interface CreditPurchase {
   status:            PurchaseStatus;
   credits_remaining: number | null;
   expires_at:        string | null;
+  /** The Stripe Checkout Session id, when the API includes it: matches the success return. */
+  session_id?:       string | null;
 }
 
 /** Purchased credits still usable, and when the next lot runs out (§6). */

@@ -282,7 +282,7 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
         {outOfCredits && !creditsNoticeShown ? (
           <p id={hintId} className="mt-2 text-center text-xs text-red-400">
             You&apos;re out of credits.{' '}
-            <Link to="/usage" className="underline hover:text-red-300">See when they top up.</Link>
+            <Link to="/usage" className="underline hover:text-red-300">Buy credits</Link> or wait for the free top-up.
           </p>
         ) : (
           <CostHint id={hintId} estimate={estimate} active={!!value.trim() || files.length > 0} />

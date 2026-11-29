@@ -26,7 +26,7 @@ const actionClass =
 /**
  * The last failed send, with the action that fixes it (replica U03). Branches on the
  * API `code` only:
- *   INSUFFICIENT_CREDITS → link to /usage
+ *   INSUFFICIENT_CREDITS → link to /usage (Buy credits is its first section)
  *   CONTEXT_TOO_LONG     → "Start a new chat"
  *   RATE_LIMIT_EXCEEDED  → when it resets, if the API sent retry_after(_seconds)
  *   STREAM_LIMIT         → the API's own message ("You already have 2 replies generating…")
@@ -61,7 +61,8 @@ export function ChatErrorNotice({ onRetry }: ChatErrorNoticeProps) {
 
   switch (error.code) {
     case 'INSUFFICIENT_CREDITS':
-      detail = 'Credits top up automatically. See your balance and when it refills.';
+      // F038: /usage opens on Buy credits.
+      detail = 'Buy a credit pack, or wait for your free credits to top up.';
       action = (
         <Link to="/usage" className={`${actionClass} bg-potato-600 text-white hover:bg-potato-700`}>
           View credits

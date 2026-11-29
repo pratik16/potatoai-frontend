@@ -54,7 +54,7 @@ export function CostHint({ id, estimate, active }: CostHintProps) {
       {estimate.affordable === false && (
         <span data-testid="cost-hint-short" className="basis-full text-red-400">
           Not enough credits for this message.{' '}
-          <Link to="/usage" className="underline hover:text-red-300">See when they top up.</Link>
+          <Link to="/usage" className="underline hover:text-red-300">Buy credits</Link> or wait for the free top-up.
         </span>
       )}
     </p>
