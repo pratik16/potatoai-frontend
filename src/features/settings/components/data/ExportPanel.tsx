@@ -91,9 +91,12 @@ export function ExportPanel() {
         </div>
       </div>
     );
-  } else if (status === 'ready' && data?.download_url) {
+  } else if (status === 'ready' && (data?.download_path || data?.download_url)) {
     const size = formatBytes(data.size_bytes);
-    const exp  = data.expires_at ? new Date(data.expires_at) : null;
+    // Prefer the relative link: same origin whatever host serves the app.
+    const href = data.download_path || data.download_url!;
+    const expIso = data.download_url_expires_at ?? data.expires_at;
+    const exp  = expIso ? new Date(expIso) : null;
     body = (
       <div data-testid="export-ready">
         <p className="mb-1 flex items-center gap-2 text-sm text-white">
@@ -104,7 +107,7 @@ export function ExportPanel() {
           {exp && !Number.isNaN(exp.getTime()) && `The download link works until ${format(exp, 'd MMM, HH:mm')}.`}
         </p>
         <a
-          href={data.download_url}
+          href={href}
           download
           rel="noopener"
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-potato-600 px-4 text-sm font-medium text-white hover:bg-potato-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 sm:min-h-9"

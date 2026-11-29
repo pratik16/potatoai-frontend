@@ -124,6 +124,9 @@ export interface ExportStatus {
   expires_at:   string | null;
   size_bytes:   number | null;
   download_url: string | null;
+  /** Backend notes: the same signed link, relative (same origin), and when that link stops working. */
+  download_path?:           string | null;
+  download_url_expires_at?: string | null;
 }
 
 /** `DELETE /api/user` body (contract phase3.md §2). */
