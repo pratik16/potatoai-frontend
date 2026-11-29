@@ -17,6 +17,11 @@ export interface ChatMeta {
   title_pending?:  boolean;
   /** F006 (contract phase3.md §5): set on a chat made by Branch or Edit. */
   branched_from?:  { chat_id: string; message_id: string } | null;
+  /**
+   * F007 (contract phase4.md §2): not listed, not searchable, never used for memory, not
+   * shareable/branchable/movable, deleted 24h after its last message. Absent means false.
+   */
+  temporary?:      boolean;
 }
 
 export interface Message {
@@ -61,6 +66,15 @@ export interface Message {
   /** What the user picked, including 'auto'. */
   requested_model?: string | null;
   route_reason?:    RouteReason | null;
+  /**
+   * Phase 4 §4: 'summary' marks the first message of a chat made by "Summarise and
+   * continue", drawn as a "Summary of the previous chat" card. Absent on other messages.
+   */
+  kind?:            'summary' | null;
+  /** Phase 4 §4 (G03): turns the model could no longer see when it wrote this reply. */
+  context_dropped_turns?: number | null;
+  /** Phase 4 §5: this turn saved or deleted a memory (best effort, set by an async job). */
+  memory_updated?:  boolean;
 }
 
 export type FeedbackVote = 'up' | 'down';
@@ -74,6 +88,35 @@ export interface Attachment {
   s3_key?:       string;
   size_bytes?:   number;
   extracted_text?: string | null;
+  /** Phase 4 §3: the extracted text was cut at 50,000 characters. */
+  truncated?:      boolean;
+  /** Phase 4 §3: characters of text extracted (after any cut). */
+  extracted_chars?: number | null;
+}
+
+/** Phase 4 §3: the attachment kinds the cost estimate prices. */
+export type AttachmentKind = 'docx' | 'csv' | 'xlsx' | 'pdf' | 'txt' | 'md' | 'image';
+
+/** One `GET /api/chats/search` hit (contract phase4.md §1): the best match per chat. */
+export interface ChatSearchResult {
+  chat_id:    string;
+  title:      string;
+  project_id: string | null;
+  updated_at: string | null;
+  match:      'title' | 'message';
+  message_id: string | null;
+  /** About 160 characters, HTML-escaped except `<mark>` tags around the match. */
+  snippet:    string;
+  role:       'user' | 'assistant' | null;
+}
+export interface ChatSearchResponse {
+  results:     ChatSearchResult[];
+  next_cursor: string | null;
+}
+
+/** `POST /api/chats/{id}/continue-summary` (contract phase4.md §4). 201. */
+export interface ContinueSummaryResponse {
+  chat: ChatMeta;
 }
 
 /** The chat's active share link (A16, contract phase3.md §3). */
@@ -182,7 +225,11 @@ export interface CostEstimateRequest {
   /** A model slug, or 'auto'. */
   model:        string;
   content:      string;
-  attachments?: { mime: string; size: number }[];
+  /**
+   * `mime`/`size` are the phase 2 shape; `type`/`size_bytes` the phase 4 one (§3). Both
+   * are sent so either API build prices the files.
+   */
+  attachments?: { mime: string; size: number; type?: AttachmentKind; size_bytes?: number }[];
   web_search?:  boolean;
   project_id?:  string;
 }

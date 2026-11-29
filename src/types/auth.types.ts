@@ -14,7 +14,10 @@ export interface User {
   lightweight_image_model: boolean;
   streaming_enabled:   boolean;
   show_token_count:    boolean;
+  /** Phase 4 §5: on by default for every account. */
   memory_enabled:      boolean;
+  /** Phase 4 §5: when the one-time "Memory is on" notice was dismissed; null = not yet. Optional: not on every payload. */
+  memory_notice_seen_at?: string | null;
   thinking_enabled:    boolean;
   math_rendering:      boolean;
   diagram_rendering:   boolean;
