@@ -52,7 +52,7 @@ function FileRow({
   return (
     <li className="flex items-center gap-2 rounded-lg border border-surface-3 bg-surface-2 px-2.5 py-2 text-sm">
       {isImage ? (
-        <ImageIcon className="h-4 w-4 shrink-0 text-potato-400" />
+        <ImageIcon className="h-4 w-4 shrink-0 text-fg-secondary" aria-hidden="true" />
       ) : (
         <FileText className="h-4 w-4 shrink-0 text-gray-400" />
       )}

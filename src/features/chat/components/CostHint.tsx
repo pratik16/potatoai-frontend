@@ -1,34 +1,25 @@
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../../app/hooks';
-import { formatCredits } from '../../../utils/formatCredits';
+import { formatBalance, formatCredits } from '../../../utils/formatCredits';
 import { formatCost, formatTopupTime } from '../../../utils/formatCost';
 import type { CostEstimate } from '../../../types/chat.types';
 
 interface CostHintProps {
   id:       string;
-  estimate: CostEstimate | null;
-  /** Something is typed or attached, so a cost applies. */
-  active:   boolean;
+  estimate: CostEstimate;
 }
 
 /**
  * U04: what the message being composed will cost, the balance (the same number the
- * CreditPill shows) and the next free top-up. Falls back to the usual disclaimer when
- * there is nothing to price yet. Not a live region: it changes as you type, and the
- * textarea points at it with aria-describedby instead.
+ * sidebar shows) and the next free top-up. Phase 6: it sits inside the composer row
+ * (contract phase6.md §2), and only while something is typed or attached. Not a live
+ * region: it changes as you type, and the textarea points at it with aria-describedby.
  */
-export function CostHint({ id, estimate, active }: CostHintProps) {
+export function CostHint({ id, estimate }: CostHintProps) {
   const user = useAppSelector((s) => s.auth.user);
-  if (!active || !estimate) {
-    return (
-      <p id={id} className="mt-2 text-center text-xs text-gray-600">
-        PotatoChat can make mistakes. Verify important information.
-      </p>
-    );
-  }
 
   const cost = estimate.is_range && estimate.credits_max > estimate.credits_min
-    ? `${formatCost(estimate.credits_min)}–${formatCost(estimate.credits_max)} credits`
+    ? `About ${formatCost(estimate.credits_min)}–${formatCost(estimate.credits_max)} credits`
     // The API prices a full-length (600-token) reply, the same as its credit gate, so a
     // single number is a ceiling; the real charge follows the reply's length.
     : `Up to about ${formatCost(estimate.credits_max)} credit${formatCost(estimate.credits_max) === '1' ? '' : 's'}`;
@@ -39,12 +30,12 @@ export function CostHint({ id, estimate, active }: CostHintProps) {
     <p
       id={id}
       data-testid="cost-hint"
-      className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-center text-xs text-gray-500"
+      className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 py-1 text-xs text-fg-muted"
     >
-      <span data-testid="cost-hint-cost" className="font-medium text-gray-400">{cost}</span>
+      <span data-testid="cost-hint-cost" className="text-fg-secondary">{cost}</span>
       <span aria-hidden="true">·</span>
-      {/* Same rounding as the CreditPill, so the two always read the same number. */}
-      <span data-testid="cost-hint-balance">{balance.toFixed(0)} credits left</span>
+      {/* Same formatting as the sidebar's credits row, so the two always read the same number. */}
+      <span data-testid="cost-hint-balance">{formatBalance(balance)} credits left</span>
       {estimate.free_topup && topupAt && (
         <>
           <span aria-hidden="true">·</span>

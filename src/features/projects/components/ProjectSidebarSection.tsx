@@ -18,9 +18,9 @@ export function ProjectSidebarSection() {
 
   return (
     <>
-      <div className="mt-1 space-y-0.5 pl-1">
+      <div className="flex flex-col gap-0.5 pl-6">
             {visible.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-gray-500">No projects yet</p>
+              <p className="px-3 py-1.5 text-xs text-fg-secondary">No projects yet</p>
             ) : (
               visible.map((p) => {
                 const id   = p.id ?? p._id;
@@ -30,11 +30,10 @@ export function ProjectSidebarSection() {
                   <Link
                     key={id}
                     to={path}
+                    aria-current={location.pathname === path ? 'page' : undefined}
                     className={clsx(
-                      'flex items-center justify-between rounded-lg px-2 py-1.5 text-sm transition-colors',
-                      active
-                        ? 'bg-surface-2 text-white'
-                        : 'text-gray-400 hover:bg-surface-2 hover:text-white',
+                      'flex min-h-11 items-center justify-between rounded-[10px] px-3 text-sm text-fg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:min-h-11',
+                      active ? 'bg-selected' : 'hover:bg-surface-2',
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
@@ -42,7 +41,7 @@ export function ProjectSidebarSection() {
                       <span className="truncate">{p.name}</span>
                     </span>
                     {(p.chat_count ?? 0) > 0 && (
-                      <Badge className="ml-1 shrink-0 bg-surface-3 text-gray-500">{p.chat_count}</Badge>
+                      <Badge className="ml-1 shrink-0 bg-transparent text-fg-secondary">{p.chat_count}</Badge>
                     )}
                   </Link>
                 );
@@ -52,7 +51,7 @@ export function ProjectSidebarSection() {
             {hasMore && (
               <Link
                 to="/projects"
-                className="block rounded-lg px-2 py-1 text-xs text-gray-500 hover:text-gray-300"
+                className="flex min-h-11 items-center rounded-[10px] px-3 text-xs text-fg-secondary hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:min-h-11"
               >
                 See all ({projects.length})
               </Link>
@@ -61,9 +60,9 @@ export function ProjectSidebarSection() {
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-gray-500 hover:bg-surface-2 hover:text-gray-300"
+              className="flex min-h-11 w-full items-center gap-1.5 rounded-[10px] px-3 text-xs text-fg-secondary hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:min-h-11"
             >
-              <Plus className="h-3 w-3" />
+              <Plus className="h-3 w-3" aria-hidden="true" />
               New project
             </button>
       </div>

@@ -103,10 +103,10 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <ChatTopBar title={data?.title ?? 'Chat'} chat={data} />
       {data?.temporary && (
-        <div className="border-b border-surface-3 px-4 py-2">
+        <div className="px-4 pt-3 sm:px-6">
           <TemporaryChatBanner className="mx-auto max-w-3xl" />
         </div>
       )}

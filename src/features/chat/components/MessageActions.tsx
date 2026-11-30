@@ -29,17 +29,21 @@ interface MessageActionsProps {
   readOnly?:   boolean;
 }
 
-// h-7/w-7 for a mouse; 44px targets on touch screens (U01). The ring shows keyboard focus.
+// 44px targets everywhere (U01, contract phase6.md §2). The ring shows keyboard focus.
 export const iconButton =
-  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors ' +
-  'hover:bg-surface-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 ' +
-  'aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent ' +
-  '[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
+  'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-fg-secondary transition-colors ' +
+  'hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 ' +
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent';
+
+/** A pressed toggle (a rating, read aloud while it reads). */
+const toggledOn = 'bg-toggled text-toggled-fg hover:bg-toggled hover:text-toggled-fg';
 
 const pluralMessages = (n: number) => (n === 1 ? 'the message after it' : `the ${n} messages after it`);
 
 /**
- * Per-reply actions: copy, rate (F005) and regenerate (F004).
+ * Per-reply actions, icon-only and named for screen readers, in the order of contract
+ * phase6.md §2: copy, good, bad, read aloud (U12), regenerate (F004), then branch (F006)
+ * and the reply's cost (U13).
  *
  * Visibility (U01): always shown where there is no hover (touch screens); on a
  * mouse/trackpad they fade in on hover, and on keyboard focus anywhere inside.
@@ -127,30 +131,15 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
       data-testid="reply-actions"
       className={clsx(
         // Wraps on a phone: six 44px touch targets don't fit in one row of a 375px screen.
-        'mt-1 flex flex-wrap items-center gap-0.5 opacity-100 transition-opacity',
+        '-ml-2.5 flex flex-wrap items-center gap-0.5 opacity-100 transition-opacity',
         // Hover-reveal only where hovering exists; focus-within keeps it visible for keyboards.
         // While this reply is being read, Stop stays visible without hovering.
         !reading && '[@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100',
       )}
     >
       <button type="button" onClick={copy} aria-label="Copy reply" title="Copy reply" className={iconButton}>
-        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+        <Copy className="h-[17px] w-[17px]" aria-hidden="true" />
       </button>
-
-      {canSpeak && message.content?.trim() && (
-        <button
-          type="button"
-          onClick={toggleRead}
-          aria-label={reading ? 'Stop reading aloud' : 'Read aloud'}
-          title={reading ? 'Stop reading (Esc)' : 'Read aloud'}
-          data-testid="read-aloud"
-          className={clsx(iconButton, reading && 'bg-potato-500/10 text-potato-600 hover:text-potato-700')}
-        >
-          {reading
-            ? <Square className="h-3 w-3 fill-current" aria-hidden="true" />
-            : <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />}
-        </button>
-      )}
 
       {canRate && (
         <>
@@ -162,9 +151,9 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
             aria-pressed={current === 'up'}
             aria-disabled={votePending || undefined}
             aria-busy={votePending || undefined}
-            className={clsx(iconButton, current === 'up' && 'bg-potato-500/10 text-potato-600 hover:text-potato-700')}
+            className={clsx(iconButton, current === 'up' && toggledOn)}
           >
-            <ThumbsUp className={clsx('h-3.5 w-3.5', current === 'up' && 'fill-current')} aria-hidden="true" />
+            <ThumbsUp className={clsx('h-[17px] w-[17px]', current === 'up' && 'fill-current')} aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -174,11 +163,27 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
             aria-pressed={current === 'down'}
             aria-disabled={votePending || undefined}
             aria-busy={votePending || undefined}
-            className={clsx(iconButton, current === 'down' && 'bg-potato-500/10 text-potato-600 hover:text-potato-700')}
+            className={clsx(iconButton, current === 'down' && toggledOn)}
           >
-            <ThumbsDown className={clsx('h-3.5 w-3.5', current === 'down' && 'fill-current')} aria-hidden="true" />
+            <ThumbsDown className={clsx('h-[17px] w-[17px]', current === 'down' && 'fill-current')} aria-hidden="true" />
           </button>
         </>
+      )}
+
+      {canSpeak && message.content?.trim() && (
+        <button
+          type="button"
+          onClick={toggleRead}
+          aria-label={reading ? 'Stop reading aloud' : 'Read aloud'}
+          title={reading ? 'Stop reading (Esc)' : 'Read aloud'}
+          data-testid="read-aloud"
+          aria-pressed={reading}
+          className={clsx(iconButton, reading && toggledOn)}
+        >
+          {reading
+            ? <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+            : <Volume2 className="h-[18px] w-[18px]" aria-hidden="true" />}
+        </button>
       )}
 
       {!readOnly && regenerate && (
@@ -191,7 +196,7 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
           aria-disabled={regenBlocked || undefined}
           className={iconButton}
         >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          <RotateCcw className="h-[17px] w-[17px]" aria-hidden="true" />
         </button>
       )}
 
@@ -205,12 +210,13 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
           aria-busy={isBranching || undefined}
           className={iconButton}
         >
-          <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+          <GitBranch className="h-[17px] w-[17px]" aria-hidden="true" />
         </button>
       )}
 
+      {reading && <span aria-hidden="true" className="pl-2 text-xs text-fg-secondary">Reading aloud{usage ? ' ·' : ''}</span>}
       {usage && (
-        <span className="ml-2 text-xs text-gray-600" data-testid="token-count">{usage}</span>
+        <span className={clsx('text-xs text-fg-secondary', reading ? 'pl-1' : 'pl-2')} data-testid="token-count">{usage}</span>
       )}
 
       {regenerate && (

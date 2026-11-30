@@ -64,7 +64,7 @@ function ResultItem({ r, active, onOpen }: { r: ChatSearchResult; active: boolea
         )}
       >
         <span className="flex items-center gap-1.5">
-          {r.project_id && <FolderKanban className="h-3 w-3 shrink-0 text-potato-400" aria-label="In a project" />}
+          {r.project_id && <FolderKanban className="h-3 w-3 shrink-0 text-fg-secondary" aria-label="In a project" />}
           <span className="truncate text-white">
             {r.match === 'title' && r.snippet ? <Snippet html={r.snippet} /> : (r.title || 'New chat')}
           </span>

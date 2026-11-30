@@ -20,7 +20,7 @@ export function ToggleRow({ label, desc, checked, onChange }: ToggleRowProps) {
         onClick={() => onChange(!checked)}
         className={`h-5 w-9 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 focus-visible:ring-offset-2 ${checked ? 'bg-potato-600' : 'bg-surface-3'}`}
       >
-        <span className={`block h-4 w-4 translate-x-0.5 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-4' : ''}`} />
+        <span className={`block h-4 w-4 translate-x-0.5 rounded-full shadow transition-transform ${checked ? "translate-x-4 bg-on-primary" : "bg-[#ffffff]"}`} />
       </button>
     </div>
   );

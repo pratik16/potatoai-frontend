@@ -4,7 +4,9 @@ import { ArrowLeft } from 'lucide-react';
 import { useAppDispatch } from '../app/hooks';
 import { setActiveChat, clearMessages, setModel } from '../features/chat/chatSlice';
 import { useGetProjectQuery } from '../features/projects/projectsApi';
-import { MessageInput } from '../features/chat/components/MessageInput';
+import { ComposerFooter, MessageInput } from '../features/chat/components/MessageInput';
+import { ChatTopBar } from '../features/chat/components/ChatTopBar';
+import { topBarPill } from '../features/chat/components/topBarStyles';
 import { StarterPrompts } from '../features/chat/components/StarterPrompts';
 import { Spinner } from '../components/ui/Spinner';
 import { MODEL_NAMES } from '../utils/modelConfig';
@@ -35,7 +37,7 @@ export default function ProjectNewChatPage() {
 
   if (!project) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 text-gray-400">
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 text-fg-secondary">
         <p>Project not found.</p>
         <Link to="/projects" className="text-sm text-potato-500 hover:text-potato-400">Back to projects</Link>
       </div>
@@ -48,37 +50,36 @@ export default function ProjectNewChatPage() {
     : null;
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
-      <div
-        className="flex items-center gap-3 border-b border-surface-3 px-4 py-3"
-        style={{ borderTopWidth: 3, borderTopColor: project.colour_hex ?? undefined }}
-      >
-        <Link
-          to={`/projects/${projectId}`}
-          className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-300"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span className="text-lg">{project.emoji ?? '📁'}</span>
-          <span className="font-medium text-white">{project.name}</span>
-        </Link>
-      </div>
-
-      <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-        <span className="mb-3 text-4xl">{project.emoji ?? '📁'}</span>
-        <h1 className="text-xl font-semibold text-white">New chat in {project.name}</h1>
-        {project.system_prompt && (
-          <p className="mt-2 max-w-md text-sm text-gray-500 line-clamp-3">
-            Instructions: {project.system_prompt}
-          </p>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ChatTopBar
+        actions={(
+          <Link to={`/projects/${projectId}`} className={topBarPill} title={`Back to ${project.name}`}>
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span aria-hidden="true">{project.emoji ?? '📁'}</span>
+            <span className="max-w-[9rem] truncate sm:max-w-[16rem]">{project.name}</span>
+          </Link>
         )}
-        {modelLabel && (
-          <p className="mt-2 text-xs text-gray-600">Default model: {modelLabel}</p>
-        )}
-        <p className="mt-4 text-sm text-gray-500">Send a message below to start.</p>
+      />
+      <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 sm:px-6">
+        <div className="my-auto flex w-full max-w-3xl flex-col items-center gap-6 py-6 sm:gap-7" data-testid="new-chat-hero">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.01em] text-fg sm:text-[30px]">
+              New chat in {project.name}
+            </h1>
+            {project.system_prompt && (
+              <p className="max-w-md text-sm text-fg-secondary line-clamp-2">
+                Instructions: {project.system_prompt}
+              </p>
+            )}
+            {modelLabel && (
+              <p className="text-xs text-fg-secondary">Default model: {modelLabel}</p>
+            )}
+          </div>
+          <MessageInput projectId={projectId} variant="hero" />
+          <StarterPrompts />
+        </div>
       </div>
-
-      <div className="mx-auto w-full max-w-3xl px-4"><StarterPrompts /></div>
-      <MessageInput projectId={projectId} />
+      <ComposerFooter />
     </div>
   );
 }

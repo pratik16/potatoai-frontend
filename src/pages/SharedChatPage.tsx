@@ -149,12 +149,12 @@ export default function SharedChatPage() {
   return (
     <div className="flex min-h-screen flex-col bg-surface-0">
       {head}
-      <header className="sticky top-0 z-10 border-b border-surface-3 bg-surface-1 px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-10 border-b border-line bg-surface-0 px-4 py-2.5 sm:px-6">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <BrandLogo size="sm" />
           <Link
             to="/register"
-            className="shrink-0 rounded-lg bg-potato-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-potato-700"
+            className="shrink-0 inline-flex min-h-11 items-center rounded-full bg-potato-600 px-4 text-sm font-medium text-on-primary hover:bg-potato-700"
           >
             Get started free
           </Link>
@@ -177,11 +177,11 @@ export default function SharedChatPage() {
         )}
       </main>
 
-      <div className="border-t border-surface-3 bg-surface-1 px-4 py-6 text-center sm:px-6">
+      <div className="border-t border-line bg-surface-1 px-4 py-6 text-center sm:px-6">
         <p className="mb-3 text-sm text-gray-400">Continue this conversation with your own account</p>
         <Link
           to="/register"
-          className="inline-block rounded-lg bg-potato-600 px-6 py-2 text-sm font-medium text-white hover:bg-potato-700"
+          className="inline-flex min-h-11 items-center rounded-full bg-potato-600 px-6 text-sm font-medium text-on-primary hover:bg-potato-700"
         >
           Create a free account →
         </Link>

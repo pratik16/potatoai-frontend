@@ -29,7 +29,7 @@ export default function UsagePage() {
             <StatsCard label="Total chats this month"   value={data?.stats.total_chats ?? 0} />
             <StatsCard label="Total messages sent"       value={data?.stats.total_messages ?? 0} />
             <StatsCard label="Credits used"              value={data?.stats.credits_used ?? 0} />
-            <StatsCard label="Most used model"           value={data?.stats.most_used_model ?? '—'}    color="#F59E0B" />
+            <StatsCard label="Most used model"           value={data?.stats.most_used_model ?? '—'} />
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-5">

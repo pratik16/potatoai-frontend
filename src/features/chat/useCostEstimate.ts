@@ -24,7 +24,7 @@ interface EstimateInput {
  * slower older one.
  *
  * The response's `balance` is also written to the auth user, which is what the
- * CreditPill reads, so the pill and the hint never disagree.
+ * sidebar credits row reads, so the two never disagree.
  */
 export function useCostEstimate({ content, files, model, chatId, projectId }: EstimateInput): CostEstimate | null {
   const dispatch = useAppDispatch();

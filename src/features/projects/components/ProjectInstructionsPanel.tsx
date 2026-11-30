@@ -38,7 +38,7 @@ export function ProjectInstructionsPanel({ project }: Props) {
     <aside className="flex w-full shrink-0 flex-col border-t border-surface-3 bg-surface-1 lg:w-72 lg:border-l lg:border-t-0">
       <div className="border-b border-surface-3 px-4 py-3">
         <div className="flex items-center gap-2 text-sm font-medium text-white">
-          <Sparkles className="h-4 w-4 text-potato-400" />
+          <Sparkles className="h-4 w-4 text-fg-secondary" aria-hidden="true" />
           Project instructions
         </div>
         <p className="mt-1 text-xs text-gray-500">
@@ -61,7 +61,7 @@ export function ProjectInstructionsPanel({ project }: Props) {
             type="button"
             onClick={save}
             disabled={isLoading}
-            className="mt-3 w-full rounded-lg bg-potato-600 py-2 text-sm font-medium text-white hover:bg-potato-700 disabled:opacity-50"
+            className="mt-3 w-full rounded-lg bg-potato-600 py-2 text-sm font-medium text-on-primary hover:bg-potato-700 disabled:opacity-50"
           >
             {isLoading ? 'Saving…' : 'Save instructions'}
           </button>

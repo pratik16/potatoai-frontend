@@ -1,8 +1,16 @@
 /**
- * PotatoChat design tokens — vendored for standalone frontend CI.
- * Canonical copy in monorepo: shared/theme/tokens.css (keep in sync when editing).
+ * PotatoChat design tokens. This file is the only copy (the old shared/theme copy is archived).
  *
  * Switch theme: <html data-theme="light|dark" data-color-scheme="potato|claude">
+ *
+ * `potato` is the default scheme: neutral monochrome, with the logo cyan only as a small
+ * accent (avatar, links, the listening indicator, focus rings). Replica Phase 6, contract
+ * replica/contracts/phase6.md §1. `claude` stays below but is switched off in the client
+ * (CLAUDE_THEME_ENABLED in utils/theme.ts and public/theme-boot.js).
+ *
+ * Every text colour here passes 4.5:1 on the backgrounds it is used on. Muted text
+ * (--color-text-tertiary) is meant for the page, sidebar and raised surfaces, not for the
+ * user bubble or a selected row.
  */
 
 :root,
@@ -10,43 +18,64 @@
 [data-color-scheme='potato']:not([data-theme='light']) {
   color-scheme: dark;
 
-  /* Surfaces */
+  /* Surfaces: page, sidebar, raised (composer, menus), selected / toggled-on, strong fill */
   --color-bg-0: #0d0d0d;
   --color-bg-1: #171717;
   --color-bg-2: #1f1f1f;
   --color-bg-3: #2a2a2a;
   --color-bg-4: #3a3a3a;
 
-  /* Brand (change these to re-skin the app) */
-  --color-brand-primary: #7c3aed;
-  --color-brand-accent: #8b5cf6;
-  --color-brand-primary-pressed: #6d28d9;
-  --color-brand-primary-muted: color-mix(in srgb, var(--color-brand-primary) 13%, transparent);
-  --color-brand-on-primary: #ffffff;
+  --color-raised: #1f1f1f;
+  --color-raised-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  --color-tip-bg: #262626;
+  --color-user-bubble: #262626;
+  --color-selected: #2a2a2a;
+  --color-credits-row: #202020;
+  --color-toggled-bg: #2a2a2a;
+  --color-toggled-fg: #f5f5f5;
+  --color-code-body: #141414;
+  --color-code-header: #1c1c1c;
+  --color-backdrop: rgb(0 0 0 / 55%);
+
+  /* Primary button (send, "Got it") */
+  --color-brand-primary: #f5f5f5;
+  --color-brand-primary-pressed: #d4d4d4;
+  --color-brand-on-primary: #0d0d0d;
+  --color-brand-primary-muted: color-mix(in srgb, var(--color-brand-primary) 10%, transparent);
+
+  /* Accent: the logo cyan, used small (avatar, listening bars, focus ring) */
+  --color-accent: #22d3ee;
+  --color-on-accent: #083344;
+  --color-brand-accent: #67e8f9; /* links and text accents */
 
   /* Text */
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #9ca3af;
-  --color-text-tertiary: #6b7280;
-  --color-text-link: var(--color-brand-accent);
+  --color-text-primary: #f5f5f5;
+  --color-text-secondary: #a3a3a3;
+  --color-text-tertiary: #8f8f8f;
+  --color-text-link: #67e8f9;
+  --color-text-link-hover: #a5f3fc;
 
   /* Borders */
-  --color-border-subtle: rgb(255 255 255 / 10%);
-  --color-border-strong: rgb(255 255 255 / 13%);
+  --color-border-subtle: rgb(255 255 255 / 8%);
+  --color-border-strong: rgb(255 255 255 / 14%);
 
-  /* Semantic */
-  --color-error: #ef4444;
+  /* Semantic (text-safe on every surface above) */
+  --color-error: #f87171;
   --color-error-muted: color-mix(in srgb, var(--color-error) 15%, transparent);
-  --color-warning: #f59e0b;
+  --color-warning: #fbbf24;
   --color-warning-bg: #451a03;
   --color-warning-text: #fef3c7;
-  --color-success: #10b981;
+  --color-success: #34d399;
   --color-success-muted: color-mix(in srgb, var(--color-success) 15%, transparent);
+  --color-starred: #facc15;
+  /* A destructive button keeps white text on this red */
+  --color-danger-bg: #b91c1c;
+  --color-danger-bg-hover: #991b1b;
 
   /* Plan badge */
-  --color-plan-free: #f59e0b;
+  --color-plan-free: #fbbf24;
 
-  /* AI model accents (functional — not brand) */
+  /* AI model accents (functional, not brand) */
   --color-model-claude: #f59e0b;
   --color-model-openai: #10b981;
   --color-model-gemini: #3b82f6;
@@ -59,12 +88,12 @@
   --color-model-qwen-muted: color-mix(in srgb, var(--color-model-qwen) 15%, transparent);
   --color-model-minimax-muted: color-mix(in srgb, var(--color-model-minimax) 15%, transparent);
 
-  /* Legacy aliases (mobile HTML mocks — prefer --color-* in new code) */
+  /* Legacy aliases (mobile HTML mocks; prefer --color-* in new code) */
   --bg: var(--color-bg-0);
   --surface: var(--color-bg-1);
   --surface2: var(--color-bg-2);
   --surface3: var(--color-bg-3);
-  --accent: var(--color-brand-primary);
+  --accent: var(--color-accent);
   --accent2: var(--color-brand-accent);
   --text: var(--color-text-primary);
   --muted: var(--color-text-secondary);
@@ -77,7 +106,7 @@
   --scrollbar-thumb: var(--color-bg-4);
   --scrollbar-track: transparent;
 
-  /* Radii & spacing (optional — use in custom CSS) */
+  /* Radii */
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -87,32 +116,65 @@
 [data-color-scheme='potato'][data-theme='light'] {
   color-scheme: light;
 
-  --color-bg-0: #fafafa;
-  --color-bg-1: #ffffff;
-  --color-bg-2: #f3f4f6;
-  --color-bg-3: #e5e7eb;
-  --color-bg-4: #d1d5db;
+  --color-bg-0: #ffffff;
+  --color-bg-1: #f7f7f8;
+  --color-bg-2: #f1f1f4;
+  --color-bg-3: #e7e7eb;
+  --color-bg-4: #d4d4d8;
 
-  /* brand hues unchanged for recognition */
-  --color-brand-primary: #7c3aed;
-  --color-brand-accent: #6d28d9;
-  --color-brand-primary-pressed: #5b21b6;
+  --color-raised: #ffffff;
+  --color-raised-shadow: 0 4px 16px rgb(0 0 0 / 6%);
+  --color-tip-bg: #ffffff;
+  --color-user-bubble: #f1f1f4;
+  --color-selected: #e7e7eb;
+  --color-credits-row: #ececef;
+  --color-toggled-bg: #ececef;
+  --color-toggled-fg: #111827;
+  --color-code-body: #f7f7f8;
+  --color-code-header: #efeff2;
+  --color-backdrop: rgb(0 0 0 / 35%);
+
+  --color-brand-primary: #111827;
+  --color-brand-primary-pressed: #374151;
   --color-brand-on-primary: #ffffff;
 
+  --color-accent: #0e7490;
+  --color-on-accent: #ffffff;
+  --color-brand-accent: #0e7490;
+
   --color-text-primary: #111827;
-  --color-text-secondary: #6b7280;
-  --color-text-tertiary: #9ca3af;
+  --color-text-secondary: #4b5563;
+  /* #636a77, not the contract's #6b7280: that is 4.29:1 on the user bubble (#f1f1f4). Same as the app. */
+  --color-text-tertiary: #636a77;
+  --color-text-link: #0e7490;
+  --color-text-link-hover: #155e75;
 
-  --color-border-subtle: rgb(0 0 0 / 8%);
-  --color-border-strong: rgb(0 0 0 / 12%);
+  --color-border-subtle: rgb(0 0 0 / 7%);
+  --color-border-strong: rgb(0 0 0 / 14%);
 
+  --color-error: #c81e1e;
+  --color-warning: #b45309;
   --color-warning-bg: #fef3c7;
   --color-warning-text: #92400e;
+  /* Warning text on the grey credits row (#ececef), where #b45309 is 4.26:1. */
+  --color-warning-strong: #92400e;
+  --color-success: #047857;
+  --color-starred: #a16207;
+  --color-danger-bg: #b91c1c;
+  --color-danger-bg-hover: #991b1b;
 
-  --scrollbar-thumb: #d1d5db;
+  --color-plan-free: #b45309;
+
+  --color-model-claude: #b45309;
+  --color-model-openai: #047857;
+  --color-model-gemini: #1d4ed8;
+  --color-model-qwen: #b91c1c;
+  --color-model-minimax: #7e22ce;
+
+  --scrollbar-thumb: #d4d4d8;
 }
 
-/* Claude — matches claude.ai's actual palette (sampled from the live site) */
+/* Claude (switched off by CLAUDE_THEME_ENABLED; kept for when it is turned back on) */
 [data-color-scheme='claude'][data-theme='light'],
 [data-color-scheme='claude']:not([data-theme='dark']) {
   color-scheme: light;
@@ -123,29 +185,47 @@
   --color-bg-3: #e8e7e3;
   --color-bg-4: #ddd9d3;
 
+  --color-raised: #ffffff;
+  --color-raised-shadow: 0 4px 16px rgb(0 0 0 / 6%);
+  --color-tip-bg: #ffffff;
+  --color-user-bubble: #f0f0ee;
+  --color-selected: #e8e7e3;
+  --color-credits-row: #f0f0ee;
+  --color-toggled-bg: #e8e7e3;
+  --color-toggled-fg: #0b0b0b;
+  --color-code-body: #f5f4f1;
+  --color-code-header: #ecebe7;
+  --color-backdrop: rgb(0 0 0 / 35%);
+
   --color-brand-primary: #c6613f;
-  --color-brand-accent: #d97757;
+  --color-brand-accent: #a44f30;
   --color-brand-primary-pressed: #a44f30;
   --color-brand-primary-muted: color-mix(in srgb, var(--color-brand-primary) 12%, transparent);
   --color-brand-on-primary: #ffffff;
+  --color-accent: #c6613f;
+  --color-on-accent: #ffffff;
 
   --color-text-primary: #0b0b0b;
   --color-text-secondary: #52514e;
-  --color-text-tertiary: #a8a8a6;
-  --color-text-link: #c6613f;
+  --color-text-tertiary: #6b6a66;
+  --color-text-link: #a44f30;
+  --color-text-link-hover: #7f3c23;
 
   --color-border-subtle: rgb(11 11 11 / 8%);
   --color-border-strong: rgb(11 11 11 / 14%);
 
-  --color-error: #d03b3b;
+  --color-error: #b91c1c;
   --color-error-muted: color-mix(in srgb, var(--color-error) 12%, transparent);
-  --color-warning: #d97706;
+  --color-warning: #b45309;
   --color-warning-bg: #fef3c7;
   --color-warning-text: #92400e;
-  --color-success: #059669;
+  --color-success: #047857;
+  --color-starred: #a16207;
   --color-success-muted: color-mix(in srgb, var(--color-success) 12%, transparent);
+  --color-danger-bg: #b91c1c;
+  --color-danger-bg-hover: #991b1b;
 
-  --color-plan-free: #d97706;
+  --color-plan-free: #b45309;
 
   --color-model-claude: #c6613f;
   --color-model-openai: #059669;
@@ -165,29 +245,46 @@
   --color-bg-3: #2c2c2c;
   --color-bg-4: #383838;
 
+  --color-raised: #212121;
+  --color-raised-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  --color-tip-bg: #2c2c2c;
+  --color-user-bubble: #2c2c2c;
+  --color-selected: #2c2c2c;
+  --color-credits-row: #212121;
+  --color-toggled-bg: #2c2c2c;
+  --color-toggled-fg: #ffffff;
+  --color-code-body: #1a1a1a;
+  --color-code-header: #222222;
+  --color-backdrop: rgb(0 0 0 / 55%);
+
   --color-brand-primary: #c6613f;
   --color-brand-accent: #d97757;
   --color-brand-primary-pressed: #a44f30;
   --color-brand-primary-muted: color-mix(in srgb, var(--color-brand-primary) 13%, transparent);
   --color-brand-on-primary: #ffffff;
+  --color-accent: #d97757;
+  --color-on-accent: #1a0d07;
 
   --color-text-primary: #ffffff;
   --color-text-secondary: #c3c2b7;
-  --color-text-tertiary: #676767;
+  --color-text-tertiary: #9a9992;
   --color-text-link: #d97757;
+  --color-text-link-hover: #e8a184;
 
   --color-border-subtle: rgb(255 255 255 / 8%);
   --color-border-strong: rgb(255 255 255 / 14%);
 
-  --color-error: #ef4444;
+  --color-error: #f87171;
   --color-error-muted: color-mix(in srgb, var(--color-error) 15%, transparent);
-  --color-warning: #f59e0b;
+  --color-warning: #fbbf24;
   --color-warning-bg: #451a03;
   --color-warning-text: #fef3c7;
-  --color-success: #10b981;
+  --color-success: #34d399;
   --color-success-muted: color-mix(in srgb, var(--color-success) 15%, transparent);
+  --color-danger-bg: #b91c1c;
+  --color-danger-bg-hover: #991b1b;
 
-  --color-plan-free: #f59e0b;
+  --color-plan-free: #fbbf24;
 
   --color-model-claude: #c6613f;
   --color-model-openai: #10b981;

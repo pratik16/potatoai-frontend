@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { MoreHorizontal, Star, Pencil, Trash2, Share2, FolderInput } from 'lucide-react';
 import { clsx } from 'clsx';
 import type { ChatMeta } from '../../types/chat.types';
-import { MODEL_COLORS } from '../../utils/modelConfig';
 import { useUpdateChatMutation, useDeleteChatMutation, useToggleStarMutation } from '../../features/chat/chatApi';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { setActiveChat, clearMessages } from '../../features/chat/chatSlice';
@@ -17,7 +16,6 @@ export function SidebarChatItem({ chat, active }: Props) {
   const dispatch    = useAppDispatch();
   const navigate    = useNavigate();
   const activeChatId = useAppSelector((s) => s.chat.activeChatId);
-  const color       = MODEL_COLORS[chat.model ?? ''] ?? '#8b5cf6';
 
   const [menuOpen,   setMenuOpen]   = useState(false);
   const [renaming,   setRenaming]   = useState(false);
@@ -77,30 +75,34 @@ export function SidebarChatItem({ chat, active }: Props) {
 
   const chatId = chat.id ?? chat._id;
 
+  const menuItem =
+    'flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm text-fg hover:bg-surface-2 ' +
+    'focus-visible:bg-surface-2 focus-visible:outline-none [@media(pointer:coarse)]:min-h-11';
+
   return (
-    <div className={clsx('group relative flex items-center rounded-lg transition-colors', active ? 'bg-surface-3' : 'hover:bg-surface-2')}>
+    <div className={clsx('group relative flex items-center rounded-[10px] transition-colors', active ? 'bg-selected' : 'hover:bg-surface-2')}>
       {renaming ? (
         <input
           ref={inputRef}
           value={title}
+          aria-label="Chat title"
           onChange={(e) => setTitle(e.target.value)}
           onBlur={handleRename}
-          onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') { setRenaming(false); setTitle(chat.title || 'New chat'); } }}
-          className="flex-1 bg-transparent px-2 py-1.5 text-sm text-white focus:outline-none"
+          onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') { e.preventDefault(); setRenaming(false); setTitle(chat.title || 'New chat'); } }}
+          className="min-h-11 flex-1 rounded-[10px] bg-transparent px-3 text-sm text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
         />
       ) : (
         <Link
           to={`/chat/${chatId}`}
-          className="flex flex-1 min-w-0 items-center gap-1.5 px-2 py-1.5 text-sm"
+          aria-current={active ? 'page' : undefined}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-3 text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-potato-500"
         >
-          {chat.starred && <Star className="h-3 w-3 shrink-0 text-yellow-400 fill-yellow-400" />}
-          <span className={clsx('truncate', active ? 'text-white' : 'text-gray-400 group-hover:text-white')}>
-            {chat.title || 'New chat'}
-          </span>
+          {chat.starred && <Star className="h-3 w-3 shrink-0 fill-current text-starred" aria-label="Starred" />}
+          <span className="truncate">{chat.title || 'New chat'}</span>
         </Link>
       )}
 
-      <div ref={menuRef} className="relative mr-1 shrink-0">
+      <div ref={menuRef} className="relative shrink-0">
         <button
           type="button"
           onClick={(e) => { e.preventDefault(); setMenuOpen((o) => !o); }}
@@ -109,52 +111,35 @@ export function SidebarChatItem({ chat, active }: Props) {
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           className={clsx(
-            'rounded p-1 text-gray-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500',
+            'flex h-11 w-9 items-center justify-center rounded-[10px] text-fg-secondary hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-potato-500 [@media(pointer:coarse)]:w-11',
             // Hover-reveal only where hovering exists (U01); always shown on touch, and on keyboard focus.
-            menuOpen ? 'opacity-100' : 'opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+            menuOpen || active ? 'opacity-100' : 'opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
           )}
         >
-          <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
 
         {menuOpen && (
-          <div className="absolute right-0 top-7 z-50 w-44 rounded-lg border border-surface-3 bg-surface-1 py-1 shadow-xl">
-            <button
-              onClick={() => { setMenuOpen(false); setRenaming(true); }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-gray-300 hover:bg-surface-2"
-            >
-              <Pencil className="h-3 w-3" /> Rename
+          <div className="absolute right-0 top-10 z-50 w-48 rounded-xl border border-line bg-raised p-1.5 shadow-raised">
+            <button onClick={() => { setMenuOpen(false); setRenaming(true); }} className={menuItem}>
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Rename
             </button>
-            <button
-              onClick={handleStar}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-gray-300 hover:bg-surface-2"
-            >
-              <Star className="h-3 w-3" /> {chat.starred ? 'Unstar' : 'Star'}
+            <button onClick={handleStar} className={menuItem}>
+              <Star className="h-3.5 w-3.5" aria-hidden="true" /> {chat.starred ? 'Unstar' : 'Star'}
             </button>
-            <button
-              onClick={() => { setMenuOpen(false); setShareOpen(true); }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-gray-300 hover:bg-surface-2"
-            >
-              <Share2 className="h-3 w-3" aria-hidden="true" /> Share…
+            <button onClick={() => { setMenuOpen(false); setShareOpen(true); }} className={menuItem}>
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" /> Share…
             </button>
-            <button
-              onClick={() => { setMenuOpen(false); setMoveOpen(true); }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-gray-300 hover:bg-surface-2"
-            >
-              <FolderInput className="h-3 w-3" aria-hidden="true" /> Move to project…
+            <button onClick={() => { setMenuOpen(false); setMoveOpen(true); }} className={menuItem}>
+              <FolderInput className="h-3.5 w-3.5" aria-hidden="true" /> Move to project…
             </button>
-            <div className="my-1 border-t border-surface-3" />
-            <button
-              onClick={handleDelete}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-red-400 hover:bg-surface-2"
-            >
-              <Trash2 className="h-3 w-3" /> Delete
+            <div className="my-1 border-t border-line" />
+            <button onClick={handleDelete} className={clsx(menuItem, 'text-red-400')}>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete
             </button>
           </div>
         )}
       </div>
-
-      <div className="mr-2 h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
 
       {shareOpen && <ShareChatDialog open onClose={() => setShareOpen(false)} chatId={chatId} />}
       {moveOpen && (

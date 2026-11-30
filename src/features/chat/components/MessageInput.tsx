@@ -1,18 +1,16 @@
 import { useState, useRef, useEffect, useLayoutEffect, useId, useCallback, type KeyboardEvent, type ClipboardEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Send, Square, Plus, X, BookOpen, Loader2, FileText, Upload, Mic, Info } from 'lucide-react';
+import { ArrowUp, Square, Plus, X, BookOpen, Loader2, FileText, Upload, Mic, Info } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useChat } from '../../../hooks/useChat';
 import { useAppSelector, useAppDispatch } from '../../../app/hooks';
-import { requestEdit, showToast } from '../../../app/uiSlice';
+import { requestEdit, requestPromptLibrary, showToast } from '../../../app/uiSlice';
 import { PromptLibraryPanel } from '../../prompts/PromptLibraryPanel';
-import { ModelSelector } from './ModelSelector';
 import { ChatErrorNotice } from './ChatErrorNotice';
 import { ReplyRecoveryBanner } from './ReplyRecoveryBanner';
 import { CostHint } from './CostHint';
 import { MemoryNotice } from '../../memory/MemoryNotice';
 import { useCostEstimate } from '../useCostEstimate';
-import { AutoTip } from './AutoTip';
 import { useVoiceTyping, VOICE_ERROR_COPY, VOICE_NOTE_COPY } from '../useVoiceTyping';
 import { useIsTemporaryChat } from '../useTemporaryChat';
 import { isServerMessageId } from '../streamErrors';
@@ -28,7 +26,7 @@ const dragHasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).i
 interface MessageInputProps {
   /** When set, new chats are created inside this project (ChatGPT-style). */
   projectId?: string | null;
-  /** 'hero' centres in the empty-state; 'docked' pins to the bottom of an active chat. */
+  /** 'hero' centres in the empty new chat; 'docked' pins to the bottom of a chat (phase6.md §2). */
   variant?: 'docked' | 'hero';
 }
 
@@ -45,6 +43,7 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
   const activeChatId = useAppSelector((s) => s.chat.activeChatId);
   const selectedModel = useAppSelector((s) => s.chat.selectedModel);
   const hintId       = useId();
+  const footerId     = useId();
   const estimate     = useCostEstimate({ content: value, files, model: selectedModel, chatId: activeChatId, projectId });
   const outOfCredits = useAppSelector((s) => s.chat.outOfCredits);
   // The notice already says "out of credits" with a link; don't repeat it in the footer.
@@ -100,6 +99,14 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
     setValue(composerFill.text);
     textareaRef.current?.focus();
   }, [composerFill, detachVoice]);
+
+  // Phase 6: the sidebar's "Prompt library" opens the panel here.
+  const promptLibraryRequested = useAppSelector((s) => s.ui.promptLibraryRequested);
+  useEffect(() => {
+    if (!promptLibraryRequested) return;
+    dispatch(requestPromptLibrary(false));
+    setShowPrompts(true);
+  }, [promptLibraryRequested, dispatch]);
 
   // Grow with the text however it changed (typing, a starter card, dictation), and put
   // the caret where a programmatic change wants it.
@@ -229,217 +236,253 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
     return () => { urls.forEach((u) => u && URL.revokeObjectURL(u)); };
   }, [files]);
 
+  const hero = variant === 'hero';
+  // Text on top with the tools under it once there is something to send (or on an empty new
+  // chat); a single row while a docked composer is empty. Same DOM either way (index.css).
+  const expanded = hero || value !== '' || files.length > 0;
+  const costActive = !!value.trim() || files.length > 0;
+  const outOfCreditsLine = outOfCredits && !creditsNoticeShown;
+  const costShown = !outOfCreditsLine && costActive && !!estimate;
+  const describedBy = outOfCreditsLine || costShown ? hintId : (hero ? undefined : footerId);
+  // Shared by the textarea and the voice overlay that mirrors it: keep them identical.
+  const textBox = expanded ? 'px-3 pt-2 pb-1 text-base leading-6' : 'px-1 py-2.5 text-base leading-6';
+
   return (
-    <div className={variant === 'docked' ? 'border-t border-surface-3 px-4 py-3' : ''}>
-      <div className="mx-auto max-w-3xl">
+    <div className={hero ? 'w-full' : 'shrink-0 bg-surface-0 px-3 pt-2 sm:px-6'}>
+      <div className="mx-auto w-full max-w-3xl">
         <MemoryNotice />
         <ReplyRecoveryBanner />
         <ChatErrorNotice
           onRetry={(retry) => retryTurn(retry, projectId)}
         />
 
-        {/* File previews */}
-        {files.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-2">
-            {files.map((f, i) => (
-              <div key={i} className="relative">
-                {previews[i] ? (
-                  <>
-                    <img
-                      src={previews[i]!}
-                      alt={f.name}
-                      className="h-16 w-16 rounded-lg border border-surface-3 object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeFile(i)}
-                      aria-label={`Remove ${f.name}`}
-                      title={`Remove ${f.name}`}
-                      className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-gray-700 text-white hover:bg-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:h-6 [@media(pointer:coarse)]:w-6"
-                    >
-                      <X className="h-2.5 w-2.5" aria-hidden="true" />
-                    </button>
-                  </>
-                ) : (
-                  <div data-testid="file-chip" className="flex items-center gap-1.5 rounded-lg border border-surface-3 bg-surface-2 px-2 py-1 text-xs text-gray-300">
-                    <FileText className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden="true" />
-                    <span className="truncate max-w-[120px]">{f.name}</span>
-                    <span className="shrink-0 text-[11px] text-gray-500">{attachmentLabel(f)}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeFile(i)}
-                      aria-label={`Remove ${f.name}`}
-                      title={`Remove ${f.name}`}
-                      className="rounded text-gray-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
-                    >
-                      <X className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="rounded-3xl border border-surface-3 bg-surface-2 focus-within:border-potato-500">
-          <div className="relative">
-          {listening && voice.segments && (
-            <div
-              ref={overlayRef}
-              aria-hidden="true"
-              data-testid="voice-overlay"
-              className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-4 pt-3 pb-2 text-sm text-white"
-            >
-              {voice.segments.head}
-              <span data-testid="voice-interim" className="text-gray-500">{voice.segments.interim}</span>
-              {voice.segments.tail}
-              {'\u200b'}
+        <div
+          data-testid="composer"
+          data-variant={variant}
+          className={clsx(
+            'rounded-[28px] border border-line-strong bg-raised p-2 shadow-raised transition-colors',
+            'focus-within:border-[color:var(--color-text-tertiary)]',
+            hero && 'pl-3',
+          )}
+        >
+          {/* File previews */}
+          {files.length > 0 && (
+            <div className="flex flex-wrap gap-2 px-2 pb-1 pt-1.5">
+              {files.map((f, i) => (
+                <div key={i} className="relative">
+                  {previews[i] ? (
+                    <>
+                      <img
+                        src={previews[i]!}
+                        alt={f.name}
+                        className="h-16 w-16 rounded-xl border border-line object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeFile(i)}
+                        aria-label={`Remove ${f.name}`}
+                        title={`Remove ${f.name}`}
+                        className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full after:absolute after:-inset-2.5 after:content-[''] border border-line-strong bg-raised text-fg hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
+                      >
+                        <X className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </>
+                  ) : (
+                    <div data-testid="file-chip" className="flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-surface-0 py-1 pl-2.5 pr-1 text-xs text-fg">
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-fg-secondary" aria-hidden="true" />
+                      <span className="max-w-[120px] truncate">{f.name}</span>
+                      <span className="shrink-0 text-[11px] text-fg-secondary">{attachmentLabel(f)}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeFile(i)}
+                        aria-label={`Remove ${f.name}`}
+                        title={`Remove ${f.name}`}
+                        className="flex h-11 w-11 items-center justify-center rounded-lg text-fg-secondary hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           )}
-          <textarea
-            ref={textareaRef}
-            value={value}
-            onChange={(e) => handleChange(e.target.value)}
-            onScroll={(e) => { if (overlayRef.current) overlayRef.current.scrollTop = e.currentTarget.scrollTop; }}
-            onKeyDown={handleKeyDown}
-            onPaste={handlePaste}
-            data-composer="true"
-            placeholder={variant === 'hero' ? 'How can I help you today?' : 'Message PotatoChat...'}
-            rows={1}
-            maxLength={MAX_CHARS}
-            aria-label="Message PotatoChat"
-            aria-describedby={hintId}
-            style={listening ? { caretColor: 'var(--color-text-primary)' } : undefined}
-            className={clsx(
-              'relative w-full resize-none bg-transparent px-4 pt-3 pb-2 text-sm placeholder-gray-500 focus:outline-none',
-              listening && voice.segments ? 'text-transparent' : 'text-white',
-            )}
-          />
-          </div>
 
-          <div className="flex items-center gap-2 px-3 pb-3">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Attach files"
-              title="Attach files"
-              className="rounded text-gray-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowPrompts((v) => !v)}
-              aria-label="Prompt library"
-              aria-pressed={showPrompts}
-              title="Prompt library"
-              className={clsx('rounded hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500', showPrompts ? 'text-potato-400' : 'text-gray-500')}
-            >
-              <BookOpen className="h-4 w-4" aria-hidden="true" />
-            </button>
-            {voice.supported && (
+          {listening && (
+            <div data-testid="voice-listening" aria-hidden="true" className="flex items-center gap-2 px-3 pb-0.5 pt-1 text-[13px] font-medium text-accent">
+              <span className="flex h-3.5 items-end gap-0.5">
+                {[6, 13, 9, 12].map((h, i) => (
+                  <span
+                    key={i}
+                    className="w-[3px] animate-pulse rounded-sm bg-accent motion-reduce:animate-none"
+                    style={{ height: h, animationDelay: `${i * 120}ms` }}
+                  />
+                ))}
+              </span>
+              Listening
+            </div>
+          )}
+          {/* Announced once when dictation starts. */}
+          {voice.supported && <span role="status" className="sr-only" data-testid="voice-status">{listening ? 'Listening' : ''}</span>}
+
+          <div className="composer-grid" data-compact={!expanded}>
+            <div className="composer-left flex items-center gap-0.5">
               <button
                 type="button"
-                onClick={() => (listening ? voice.stop() : voice.start())}
-                aria-label={listening ? 'Stop voice typing' : 'Voice typing'}
-                title={listening ? 'Stop voice typing' : 'Voice typing: speak and your words are typed in'}
-                data-testid="voice-button"
-                data-listening={listening || undefined}
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Attach files"
+                title="Attach files"
                 className={clsx(
-                  'rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500',
-                  listening ? 'text-potato-500' : 'text-gray-500 hover:text-white',
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500',
+                  hero && 'border border-line-strong',
                 )}
               >
-                <Mic className="h-4 w-4" aria-hidden="true" />
+                <Plus className="h-5 w-5" aria-hidden="true" />
               </button>
-            )}
-            {listening && (
-              <span data-testid="voice-listening" aria-hidden="true" className="inline-flex items-center gap-1.5 text-xs text-gray-400">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 motion-reduce:animate-none" style={{ backgroundColor: 'var(--color-error, #dc2626)' }} />
-                  <span className="relative inline-flex h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--color-error, #dc2626)' }} />
-                </span>
-                Listening
-              </span>
-            )}
-            {/* Announced once when dictation starts. */}
-            {voice.supported && <span role="status" className="sr-only" data-testid="voice-status">{listening ? 'Listening' : ''}</span>}
-
-            <div className="flex-1" />
-
-            <ModelSelector direction={variant === 'hero' ? 'down' : 'up'} />
-
-            {value.length > MAX_CHARS * 0.9 && (
-              <span className={clsx('text-xs', value.length >= MAX_CHARS ? 'text-red-400' : 'text-yellow-400')}>
-                {value.length}/{MAX_CHARS}
-              </span>
-            )}
-
-            {isStreaming ? (
               <button
                 type="button"
-                onClick={() => { void stopGeneration(); }}
-                disabled={stopping}
-                aria-label={stopping ? 'Stopping' : 'Stop generating'}
-                title={stopping ? 'Stopping…' : 'Stop generating'}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-white hover:bg-surface-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 disabled:cursor-wait disabled:opacity-70"
+                onClick={() => setShowPrompts((v) => !v)}
+                aria-label="Prompt library"
+                aria-pressed={showPrompts}
+                title="Prompt library"
+                className={clsx(
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500',
+                  showPrompts ? 'bg-toggled text-toggled-fg' : 'text-fg-secondary hover:bg-surface-2 hover:text-fg',
+                )}
               >
-                {stopping
-                  ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                  : <Square className="h-3.5 w-3.5 fill-white" aria-hidden="true" />}
+                <BookOpen className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
-            ) : (
-              <button
-                onClick={handleSend}
-                disabled={!value.trim() || outOfCredits}
-                aria-label="Send message"
-                title={outOfCredits ? 'Out of credits' : 'Send message'}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-potato-600 text-white hover:bg-potato-700 disabled:opacity-40"
-              >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
+            </div>
+
+            <div className="composer-text relative min-w-0">
+              {listening && voice.segments && (
+                <div
+                  ref={overlayRef}
+                  aria-hidden="true"
+                  data-testid="voice-overlay"
+                  className={clsx('pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words text-fg', textBox)}
+                >
+                  {voice.segments.head}
+                  <span data-testid="voice-interim" className="text-fg-muted">{voice.segments.interim}</span>
+                  {voice.segments.tail}
+                  {'​'}
+                </div>
+              )}
+              <textarea
+                ref={textareaRef}
+                value={value}
+                onChange={(e) => handleChange(e.target.value)}
+                onScroll={(e) => { if (overlayRef.current) overlayRef.current.scrollTop = e.currentTarget.scrollTop; }}
+                onKeyDown={handleKeyDown}
+                onPaste={handlePaste}
+                data-composer="true"
+                placeholder={hero ? 'Ask anything, or drop a file' : 'Reply to PotatoChat'}
+                rows={1}
+                maxLength={MAX_CHARS}
+                aria-label="Message PotatoChat"
+                aria-describedby={describedBy}
+                style={listening ? { caretColor: 'var(--color-text-primary)' } : undefined}
+                className={clsx(
+                  'relative block w-full resize-none bg-transparent placeholder:text-fg-muted focus:outline-none',
+                  textBox,
+                  listening && voice.segments ? 'text-transparent' : 'text-fg',
+                )}
+              />
+            </div>
+
+            <div className="composer-cost px-2">
+              {costShown && <CostHint id={hintId} estimate={estimate} />}
+            </div>
+
+            <div className="composer-right flex items-center gap-1.5">
+              {value.length > MAX_CHARS * 0.9 && (
+                <span className={clsx('text-xs', value.length >= MAX_CHARS ? 'text-red-400' : 'text-yellow-400')}>
+                  {value.length}/{MAX_CHARS}
+                </span>
+              )}
+              {voice.supported && (
+                <button
+                  type="button"
+                  onClick={() => (listening ? voice.stop() : voice.start())}
+                  aria-label={listening ? 'Stop voice typing' : 'Voice typing'}
+                  aria-pressed={listening}
+                  title={listening ? 'Stop voice typing' : 'Voice typing: speak and your words are typed in'}
+                  data-testid="voice-button"
+                  data-listening={listening || undefined}
+                  className={clsx(
+                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500',
+                    listening ? 'bg-toggled text-toggled-fg' : 'text-fg hover:bg-surface-2',
+                  )}
+                >
+                  <Mic className="h-5 w-5" aria-hidden="true" />
+                </button>
+              )}
+
+              {isStreaming ? (
+                <button
+                  type="button"
+                  onClick={() => { void stopGeneration(); }}
+                  disabled={stopping}
+                  aria-label={stopping ? 'Stopping' : 'Stop generating'}
+                  title={stopping ? 'Stopping…' : 'Stop generating'}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-potato-600 text-on-primary hover:bg-potato-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0 disabled:cursor-wait disabled:opacity-70"
+                >
+                  {stopping
+                    ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    : <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSend}
+                  disabled={!value.trim() || outOfCredits}
+                  aria-label="Send message"
+                  title={outOfCredits ? 'Out of credits' : 'Send message'}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-potato-600 text-on-primary hover:bg-potato-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0 disabled:opacity-40"
+                >
+                  <ArrowUp className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
         {voice.error && (
-          <p role="alert" data-testid="voice-error" data-error={voice.error} className="mt-2 flex items-start gap-2 text-xs text-gray-300">
-            <Mic className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden="true" />
+          <p role="alert" data-testid="voice-error" data-error={voice.error} className="mt-2 flex items-center gap-2 px-2 text-xs text-fg">
+            <Mic className="h-3.5 w-3.5 shrink-0 text-fg-secondary" aria-hidden="true" />
             <span className="min-w-0 flex-1">{VOICE_ERROR_COPY[voice.error]}</span>
             <button
               type="button"
               onClick={voice.clearError}
               aria-label="Dismiss"
-              className="shrink-0 rounded text-gray-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-fg-secondary hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </p>
         )}
         {voice.noteVisible && (
-          <p role="note" data-testid="voice-note" className="mt-2 flex items-start gap-2 text-xs text-gray-400">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <p role="note" data-testid="voice-note" className="mt-2 flex items-center gap-2 px-2 text-xs text-fg-secondary">
+            <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">{VOICE_NOTE_COPY}</span>
             <button
               type="button"
               onClick={voice.dismissNote}
-              className="shrink-0 rounded px-1 font-medium text-gray-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
+              className="min-h-11 shrink-0 rounded-lg px-2 font-medium text-fg hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:min-h-11"
             >
               Got it
             </button>
           </p>
         )}
 
-        <AutoTip />
-
-        {outOfCredits && !creditsNoticeShown ? (
+        {outOfCreditsLine && (
           <p id={hintId} className="mt-2 text-center text-xs text-red-400">
             You&apos;re out of credits.{' '}
             <Link to="/usage" className="underline hover:text-red-300">Buy credits</Link> or wait for the free top-up.
           </p>
-        ) : (
-          <CostHint id={hintId} estimate={estimate} active={!!value.trim() || files.length > 0} />
         )}
+
+        {!hero && <ComposerFooter id={footerId} />}
 
         <input
           ref={fileInputRef}
@@ -457,17 +500,17 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
           data-testid="drop-zone"
           className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-surface-0/80 p-6 backdrop-blur-sm"
         >
-          <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-potato-500 bg-surface-1 px-8 py-10 text-center">
-            <Upload className="h-8 w-8 text-potato-500" aria-hidden="true" />
-            <p className="text-sm font-medium text-white">Drop files to attach</p>
-            <p className="text-xs text-gray-400">{ATTACHMENT_TYPES_LABEL}, up to {MAX_FILE_MB} MB each</p>
+          <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-line-strong bg-raised px-8 py-10 text-center shadow-raised">
+            <Upload className="h-8 w-8 text-fg-secondary" aria-hidden="true" />
+            <p className="text-sm font-medium text-fg">Drop files to attach</p>
+            <p className="text-xs text-fg-secondary">{ATTACHMENT_TYPES_LABEL}, up to {MAX_FILE_MB} MB each</p>
           </div>
         </div>
       )}
 
       {/* Prompt library panel */}
       {showPrompts && (
-        <div className="mx-auto mt-2 max-w-3xl">
+        <div className="mx-auto mt-2 w-full max-w-3xl">
           <PromptLibraryPanel
             onSelect={(content) => {
               setValue(content);
@@ -478,5 +521,14 @@ export function MessageInput({ projectId = null, variant = 'docked' }: MessageIn
         </div>
       )}
     </div>
+  );
+}
+
+/** The line under the composer (contract phase6.md §2). */
+export function ComposerFooter({ id }: { id?: string }) {
+  return (
+    <p id={id} className="px-4 pb-3 pt-2 text-center text-xs text-fg-muted">
+      Replies can be wrong. Double-check anything important.
+    </p>
   );
 }

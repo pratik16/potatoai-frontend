@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { Spinner } from '../../../components/ui/Spinner';
@@ -11,11 +11,16 @@ import type { AiModel } from '../../../types/model.types';
 const FALLBACK_COLOUR = '#8b5cf6';
 const TOP_N = 4;
 
-export function ModelSelector({ direction = 'down' }: { direction?: 'down' | 'up' }) {
+/**
+ * The model picker. Phase 6: it sits at the left of the chat's top bar ("Auto" + chevron,
+ * 17px semibold) and opens downwards.
+ */
+export function ModelSelector() {
   const dispatch      = useAppDispatch();
   const selectedModel = useAppSelector((s) => s.chat.selectedModel);
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   // `GET /api/models` already filters on is_active, so this list is what admin
   // has switched on — but since the image catalogue it also carries image models,
@@ -56,7 +61,7 @@ export function ModelSelector({ direction = 'down' }: { direction?: 'down' | 'up
   if (isLoading) {
     return (
       <div
-        className="flex items-center gap-2 rounded-lg border border-surface-3 bg-surface-2 px-3 py-1.5 text-sm text-gray-400"
+        className="flex min-h-11 items-center gap-2 px-3 text-sm text-fg-secondary"
         aria-busy="true"
       >
         <Spinner className="h-3 w-3 border" />
@@ -67,8 +72,7 @@ export function ModelSelector({ direction = 'down' }: { direction?: 'down' | 'up
 
   if (isError || !models || models.length === 0) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-surface-3 bg-surface-2 px-3 py-1.5 text-sm text-gray-400">
-        <span className="h-2 w-2 rounded-full bg-gray-600" />
+      <div className="flex min-h-11 items-center gap-2 px-3 text-sm text-fg-secondary">
         <span>{isError ? 'Models unavailable' : 'No models available'}</span>
       </div>
     );
@@ -95,43 +99,42 @@ export function ModelSelector({ direction = 'down' }: { direction?: 'down' | 'up
         : [...topModels.slice(0, TOP_N - 1), activeReal];
 
   return (
-    <div className="relative">
+    <div
+      className="relative min-w-0"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); triggerRef.current?.focus(); }
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Model: ${active.name}`}
-        className="flex items-center gap-2 rounded-lg border border-surface-3 bg-surface-2 px-3 py-1.5 text-sm text-white hover:bg-surface-3"
+        data-testid="model-picker"
+        className="flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-[10px] px-3 text-[17px] font-semibold text-fg hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
       >
-        {isAutoModel(active) ? (
-          <Sparkles className="h-3 w-3" style={{ color: active.colour_hex || FALLBACK_COLOUR }} />
-        ) : (
-          <span
-            className="h-2 w-2 rounded-full"
-            style={{ backgroundColor: active.colour_hex || FALLBACK_COLOUR }}
-          />
-        )}
-        {active.name}
-        <ChevronDown className="h-3 w-3 text-gray-400" />
+        <span className="truncate">{active.name}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-fg-secondary" aria-hidden="true" />
       </button>
 
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
           <div
             role="listbox"
+            aria-label="Models"
             className={clsx(
-              'absolute right-0 z-20 w-64 rounded-xl border border-surface-3 bg-surface-1 p-1 shadow-2xl',
-              direction === 'up' ? 'bottom-full mb-1' : 'top-full mt-1',
+              'absolute left-0 top-full z-40 mt-1 w-[min(18rem,calc(100vw-1.5rem))] rounded-2xl border border-line bg-raised p-1.5 shadow-raised',
               showAll && 'max-h-[60vh] overflow-y-auto',
             )}
           >
-            <p className="mb-1 px-3 pt-1 text-xs font-semibold uppercase tracking-widest text-gray-600">Select model</p>
+            <p className="px-3 pb-1 pt-1.5 text-xs font-semibold text-fg-muted">Model</p>
             {autoModel && (
               <>
                 <ModelOption model={autoModel} active={active.slug === autoModel.slug} onSelect={() => { dispatch(setModel(autoModel.slug)); setOpen(false); }} />
-                <div className="my-1 border-t border-surface-3" />
+                <div className="my-1 border-t border-line" />
               </>
             )}
             {visibleRealModels.map((m) => (
@@ -141,10 +144,10 @@ export function ModelSelector({ direction = 'down' }: { direction?: 'down' | 'up
               <button
                 type="button"
                 onClick={() => setShowAll(true)}
-                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-gray-400 hover:bg-surface-2 hover:text-white"
+                className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-sm text-fg-secondary hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
               >
                 More models
-                <ChevronRight className="h-3.5 w-3.5" />
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -164,10 +167,10 @@ function ModelOption({ model, active, onSelect }: { model: AiModel; active: bool
       role="option"
       aria-selected={active}
       onClick={onSelect}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2"
+      className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
     >
       {auto ? (
-        <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: model.colour_hex || FALLBACK_COLOUR }} />
+        <Sparkles className="h-3.5 w-3.5 shrink-0 text-fg-secondary" aria-hidden="true" />
       ) : (
         <span
           className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -175,10 +178,10 @@ function ModelOption({ model, active, onSelect }: { model: AiModel; active: bool
         />
       )}
       <div className="text-left">
-        <p className="font-medium text-white">{model.name}</p>
-        {description && <p className="text-xs text-gray-500">{description}</p>}
+        <p className="font-medium text-fg">{model.name}</p>
+        {description && <p className="text-xs text-fg-secondary">{description}</p>}
       </div>
-      {active && <span className="ml-auto text-potato-500">✓</span>}
+      {active && <Check className="ml-auto h-4 w-4 shrink-0 text-fg" aria-hidden="true" />}
     </button>
   );
 }

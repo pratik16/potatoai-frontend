@@ -110,7 +110,7 @@ export function ExportPanel() {
           href={href}
           download
           rel="noopener"
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-potato-600 px-4 text-sm font-medium text-white hover:bg-potato-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 sm:min-h-9"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-potato-600 px-4 text-sm font-medium text-on-primary hover:bg-potato-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 sm:min-h-9"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           Download ZIP{size ? ` (${size})` : ''}

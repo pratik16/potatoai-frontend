@@ -115,7 +115,7 @@ function PurchaseSuccess({ sessionId, onDismiss }: { sessionId: string | null; o
 
   return (
     <div role="status" data-testid="purchase-pending" className={`${banner} border-surface-3 bg-surface-1`}>
-      <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-potato-500 motion-reduce:animate-none" aria-hidden="true" />
+      <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-fg-secondary motion-reduce:animate-none" aria-hidden="true" />
       <div className="min-w-0 flex-1 basis-48">
         <p className="font-medium text-white">Payment received. Adding your credits…</p>
         <p className="mt-0.5 text-xs text-gray-400">This usually takes a few seconds.</p>

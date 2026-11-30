@@ -1,22 +1,41 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pencil, Share2, MoreHorizontal, FolderInput } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Share, MoreHorizontal, FolderInput, Share2 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { CreditPill } from '../../../components/ui/CreditPill';
 import type { ChatDetail } from '../../../types/chat.types';
 import { ShareChatDialog } from './ShareChatDialog';
 import { timeAgo } from '../../../utils/formatDate';
 import { MoveToProjectDialog } from './MoveToProjectDialog';
+import { ModelSelector } from './ModelSelector';
+import { AutoTip } from './AutoTip';
+import { SidebarToggle } from '../../../components/layout/SidebarToggle';
+import { useMediaQuery } from '../../../hooks/useMediaQuery';
+import { topBarPill } from './topBarStyles';
 
 const iconBtn =
-  'inline-flex h-8 w-8 items-center justify-center rounded text-gray-500 hover:text-white ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
+  'inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-fg hover:bg-surface-2 ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 disabled:opacity-40';
 
 const menuItem =
-  'flex w-full items-start gap-2 px-3 py-2 text-left text-sm text-gray-300 hover:bg-surface-2 hover:text-white ' +
-  'focus-visible:bg-surface-2 focus-visible:text-white focus-visible:outline-none min-h-11 sm:min-h-0';
+  'flex min-h-11 w-full items-start gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm text-fg hover:bg-surface-2 ' +
+  'focus-visible:bg-surface-2 focus-visible:outline-none';
 
-export function ChatTopBar({ title, chat }: { title: string; chat?: ChatDetail }) {
+interface ChatTopBarProps {
+  /** The chat's title, for screen readers (the bar itself shows the model picker). */
+  title?: string;
+  /** The open chat: Share and More are offered for it. */
+  chat?: ChatDetail;
+  /** Right-hand side on screens without a chat (the temporary-chat switch, a project link). */
+  actions?: ReactNode;
+}
+
+/**
+ * Phase 6 (contract phase6.md §2): the top bar of the chat screens. Left: "Open sidebar"
+ * while it is closed, then the model picker (with the Auto tip under it). Right: the
+ * screen's actions; for a saved chat, "Share" and "More".
+ */
+export function ChatTopBar({ title, chat, actions }: ChatTopBarProps) {
   const chatId = chat ? chat.id ?? chat._id : null;
+  const wide = useMediaQuery('(min-width: 640px)');
   const [menuOpen, setMenuOpen]   = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [moveOpen, setMoveOpen]   = useState(false);
@@ -50,67 +69,81 @@ export function ChatTopBar({ title, chat }: { title: string; chat?: ChatDetail }
   const pick = (open: (v: boolean) => void) => { setMenuOpen(false); open(true); };
 
   return (
-    <header className="flex items-center justify-between gap-2 border-b border-surface-3 px-4 py-3">
-      <h1 className="min-w-0 max-w-sm truncate text-sm font-medium text-white">{title}</h1>
-      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-        {/* Not wired yet (no handler): rename lives in the sidebar menu. Labelled for screen readers. */}
-        <button type="button" aria-label="Rename chat" title="Rename chat" className={clsx(iconBtn, 'hidden sm:inline-flex')}>
-          <Pencil className="h-4 w-4" aria-hidden="true" />
-        </button>
-        {!temporary && (<>
-        <button
-          type="button"
-          onClick={() => setShareOpen(true)}
-          disabled={!chatId}
-          aria-label={shared ? 'Share chat (shared)' : 'Share chat'}
-          title={shared ? `Shared${updated ? `, last updated ${updated}` : ''}` : 'Share chat'}
-          className={clsx(iconBtn, shared && 'text-potato-600', 'disabled:opacity-40')}
-        >
-          <Share2 className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <div className="relative">
-          <button
-            ref={triggerRef}
-            type="button"
-            onClick={() => setMenuOpen((o) => !o)}
-            disabled={!chatId}
-            aria-label="More chat options"
-            title="More chat options"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            className={clsx(iconBtn, 'disabled:opacity-40')}
-          >
-            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-          </button>
-          {menuOpen && (
-            <div
-              ref={menuRef}
-              role="menu"
-              aria-label="Chat options"
-              onKeyDown={onMenuKey}
-              className="absolute right-0 top-9 z-40 w-60 rounded-lg border border-surface-3 bg-surface-1 py-1 shadow-xl"
-            >
-              <button type="button" role="menuitem" onClick={() => pick(setShareOpen)} className={menuItem}>
-                <Share2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="block">Share…</span>
-                  {shared && (
-                    <span className="block text-xs text-gray-500" data-testid="menu-share-status">
-                      Shared{updated ? `, last updated ${updated}` : ''}
-                    </span>
-                  )}
-                </span>
-              </button>
-              <button type="button" role="menuitem" onClick={() => pick(setMoveOpen)} className={menuItem}>
-                <FolderInput className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                {chat?.project_id ? 'Move to another project…' : 'Move to project…'}
-              </button>
-            </div>
-          )}
+    <header
+      data-testid="chat-top-bar"
+      className={clsx(
+        'relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2 py-2 sm:px-4',
+        chat && 'border-b border-line',
+      )}
+    >
+      {title && <h1 className="sr-only">{title}</h1>}
+      <div className="flex min-w-0 items-center gap-1">
+        <SidebarToggle />
+        <div className="relative min-w-0">
+          <ModelSelector />
+          {wide && <AutoTip placement="popover" />}
         </div>
-        </>)}
-        <CreditPill />
       </div>
+
+      <div className="flex shrink-0 items-center gap-1">
+        {actions}
+        {chat && !temporary && (<>
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            disabled={!chatId}
+            aria-label={shared ? 'Share chat (shared)' : 'Share chat'}
+            title={shared ? `Shared${updated ? `, last updated ${updated}` : ''}` : 'Share chat'}
+            className={topBarPill}
+          >
+            <Share className="h-4 w-4" aria-hidden="true" />
+            Share
+            {shared && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />}
+          </button>
+          <div className="relative">
+            <button
+              ref={triggerRef}
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              disabled={!chatId}
+              aria-label="More chat options"
+              title="More chat options"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              className={iconBtn}
+            >
+              <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+            {menuOpen && (
+              <div
+                ref={menuRef}
+                role="menu"
+                aria-label="Chat options"
+                onKeyDown={onMenuKey}
+                className="absolute right-0 top-12 z-40 w-64 rounded-xl border border-line bg-raised p-1.5 shadow-raised"
+              >
+                <button type="button" role="menuitem" onClick={() => pick(setShareOpen)} className={menuItem}>
+                  <Share2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block">Share…</span>
+                    {shared && (
+                      <span className="block text-xs text-fg-secondary" data-testid="menu-share-status">
+                        Shared{updated ? `, last updated ${updated}` : ''}
+                      </span>
+                    )}
+                  </span>
+                </button>
+                <button type="button" role="menuitem" onClick={() => pick(setMoveOpen)} className={menuItem}>
+                  <FolderInput className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  {chat?.project_id ? 'Move to another project…' : 'Move to project…'}
+                </button>
+              </div>
+            )}
+          </div>
+        </>)}
+      </div>
+
+      {!wide && <div className="basis-full empty:hidden"><AutoTip placement="card" /></div>}
 
       {chatId && (
         <>

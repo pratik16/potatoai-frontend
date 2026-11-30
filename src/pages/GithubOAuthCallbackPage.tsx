@@ -106,7 +106,7 @@ export default function GithubOAuthCallbackPage() {
         </p>
         <a
           href={androidLinks.custom}
-          className="rounded-lg bg-potato-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-potato-400"
+          className="rounded-lg bg-potato-600 px-4 py-2.5 text-sm font-medium text-on-primary hover:bg-potato-700"
         >
           Open PotatoChat
         </a>

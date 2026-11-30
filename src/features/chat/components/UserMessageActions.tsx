@@ -46,12 +46,12 @@ export function UserMessageActions({ message, onEdit }: UserMessageActionsProps)
       aria-label="Message actions"
       data-testid="message-actions"
       className={clsx(
-        'mt-1 flex items-center justify-end gap-0.5 opacity-100 transition-opacity',
+        '-mr-2.5 -mt-1 flex items-center justify-end gap-0.5 opacity-100 transition-opacity',
         '[@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100',
       )}
     >
       <button type="button" onClick={copy} aria-label="Copy message" title="Copy message" className={iconButton}>
-        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+        <Copy className="h-[17px] w-[17px]" aria-hidden="true" />
       </button>
       {!temporary && (<>
       <button
@@ -62,7 +62,7 @@ export function UserMessageActions({ message, onEdit }: UserMessageActionsProps)
         aria-disabled={blocked || undefined}
         className={iconButton}
       >
-        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+        <Pencil className="h-[17px] w-[17px]" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -73,7 +73,7 @@ export function UserMessageActions({ message, onEdit }: UserMessageActionsProps)
         aria-busy={isBranching || undefined}
         className={iconButton}
       >
-        <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+        <GitBranch className="h-[17px] w-[17px]" aria-hidden="true" />
       </button>
       </>)}
     </div>

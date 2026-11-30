@@ -22,7 +22,7 @@ export default function ProjectsPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2">
-              <FolderKanban className="h-5 w-5 text-potato-400" />
+              <FolderKanban className="h-5 w-5 text-fg-secondary" aria-hidden="true" />
             </div>
             <div>
               <h1 className="text-xl font-semibold text-white">Projects</h1>

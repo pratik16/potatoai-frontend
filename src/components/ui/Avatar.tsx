@@ -5,7 +5,7 @@ import { normalizeAvatarUrl } from '../../utils/avatarUrl';
 interface AvatarProps {
   src?:  string | null;
   name?: string | null;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
 }
 
 export function Avatar({ src, name, size = 'md' }: AvatarProps) {
@@ -22,7 +22,8 @@ export function Avatar({ src, name, size = 'md' }: AvatarProps) {
     : '?';
 
   const sizeClass = {
-    sm: 'h-6 w-6 text-xs',
+    xs: 'h-6 w-6 text-xs',
+    sm: 'h-8 w-8 text-[13px]',
     md: 'h-8 w-8 text-sm',
     lg: 'h-10 w-10 text-base',
   }[size];
@@ -34,13 +35,13 @@ export function Avatar({ src, name, size = 'md' }: AvatarProps) {
         alt={name ?? ''}
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className={clsx('rounded-full object-cover', sizeClass)}
+        className={clsx('shrink-0 rounded-full object-cover', sizeClass)}
       />
     );
   }
 
   return (
-    <div className={clsx('flex items-center justify-center rounded-full bg-potato-600 font-semibold text-white', sizeClass)}>
+    <div className={clsx('flex shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-on-accent', sizeClass)}>
       {initials}
     </div>
   );

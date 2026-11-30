@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { clsx } from 'clsx';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { dismissAutoTip } from '../../../app/uiSlice';
 import { updateUser } from '../../auth/authSlice';
@@ -14,10 +14,11 @@ export const AUTO_TIP_COPY =
  * a device that signed in before the tip was dismissed elsewhere. Hidden while that read
  * is loading or has failed, and when the API doesn't send the field at all.
  *
- * Rendered in the normal flow under the composer (never floating), so at 375px it can't
- * cover the temporary-chat banner or the picker's own menu.
+ * Phase 6 (contract phase6.md §2): a popover under the model picker in the top bar on wider
+ * screens; under 640px a card in the normal flow under the top bar (as in the app), so it
+ * can't cover the temporary-chat banner or the picker's own menu.
  */
-export function AutoTip() {
+export function AutoTip({ placement }: { placement: 'popover' | 'card' }) {
   const dispatch      = useAppDispatch();
   const signedIn      = useAppSelector((s) => s.auth.isAuthenticated);
   const storedSeen    = useAppSelector((s) => s.auth.user?.auto_tip_seen_at);
@@ -39,24 +40,31 @@ export function AutoTip() {
   };
 
   return (
-    <div className="mt-2 flex justify-end">
-      <div
-        role="note"
-        aria-label="About Auto"
-        data-testid="auto-tip"
-        className="relative flex w-full max-w-sm flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border border-surface-3 bg-surface-1 px-3 py-2.5 text-xs shadow-sm"
-      >
-        {/* Points up at the model picker, which sits at the right of the composer's toolbar. */}
-        <span
-          aria-hidden="true"
-          className="absolute -top-1.5 right-10 h-3 w-3 rotate-45 border-l border-t border-surface-3 bg-surface-1"
-        />
-        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-potato-500" aria-hidden="true" />
-        <p className="min-w-0 flex-1 basis-40 text-gray-300">{AUTO_TIP_COPY}</p>
+    <div
+      role="note"
+      aria-label="About Auto"
+      data-testid="auto-tip"
+      data-placement={placement}
+      className={clsx(
+        'rounded-2xl border border-line bg-tip text-fg',
+        placement === 'popover'
+          ? 'absolute left-1 top-full z-30 mt-1.5 w-[300px] p-4 shadow-raised'
+          : 'flex w-full items-start gap-3 px-3.5 py-3 shadow-raised',
+      )}
+    >
+      {placement === 'popover' && (
+        <>
+          {/* Points up at the model picker. */}
+          <span aria-hidden="true" className="absolute -top-1.5 left-6 h-3 w-3 rotate-45 border-l border-t border-line bg-tip" />
+          <p className="mb-1 font-semibold">Auto picks the model for you</p>
+        </>
+      )}
+      <p className={clsx('text-[13px] text-fg-secondary', placement === 'card' && 'min-w-0 flex-1')}>{AUTO_TIP_COPY}</p>
+      <div className={clsx(placement === 'popover' && 'mt-2.5 flex justify-end')}>
         <button
           type="button"
           onClick={gotIt}
-          className="ml-auto inline-flex h-7 shrink-0 items-center rounded-lg bg-surface-3 px-3 font-medium text-white hover:bg-surface-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:h-11"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-potato-600 px-4 text-sm font-semibold text-on-primary hover:bg-potato-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0"
         >
           Got it
         </button>

@@ -22,6 +22,8 @@ interface UiState {
   composerFill:          { text: string; n: number } | null;
   /** U05: bumped by Esc; the composer (which owns useChat) stops the reply when it changes. */
   stopRequest:           number;
+  /** Phase 6: the sidebar's "Prompt library" asks the composer to open its library panel. */
+  promptLibraryRequested: boolean;
 }
 
 // A 256px sidebar leaves a phone ~120px for the chat, so start collapsed below `md`.
@@ -39,6 +41,7 @@ const initialState: UiState = {
   editRequest:           null,
   composerFill:          null,
   stopRequest:           0,
+  promptLibraryRequested: false,
 };
 
 const uiSlice = createSlice({
@@ -56,6 +59,7 @@ const uiSlice = createSlice({
     fillComposer:            (state, action: PayloadAction<string>) => {
       state.composerFill = { text: action.payload, n: (state.composerFill?.n ?? 0) + 1 };
     },
+    requestPromptLibrary:    (state, action: PayloadAction<boolean>) => { state.promptLibraryRequested = action.payload; },
     setMobileDrawer:         (state, action: PayloadAction<boolean>) => { state.mobileDrawerOpen = action.payload; },
     setOnline:               (state, action: PayloadAction<boolean>) => { state.isOnline = action.payload; },
     showToast:               (state, action: PayloadAction<UiState['toast']>) => { state.toast = action.payload; },
@@ -77,6 +81,7 @@ export const {
   requestEdit,
   fillComposer,
   requestStop,
+  requestPromptLibrary,
   setMobileDrawer,
   setOnline,
   showToast,

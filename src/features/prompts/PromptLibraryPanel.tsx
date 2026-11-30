@@ -38,7 +38,7 @@ export function PromptLibraryPanel({ onSelect }: { onSelect: (content: string) =
         </div>
         <button
           onClick={() => setShowAdd((v) => !v)}
-          className="flex items-center gap-1 rounded-lg bg-potato-600 px-2 py-1.5 text-xs text-white hover:bg-potato-700"
+          className="flex items-center gap-1 rounded-lg bg-potato-600 px-2 py-1.5 text-xs text-on-primary hover:bg-potato-700"
         >
           <Plus className="h-3.5 w-3.5" /> Add
         </button>
@@ -63,7 +63,7 @@ export function PromptLibraryPanel({ onSelect }: { onSelect: (content: string) =
             <button
               onClick={handleCreate}
               disabled={isCreating}
-              className="rounded bg-potato-600 px-2 py-1 text-xs text-white hover:bg-potato-700 disabled:opacity-50"
+              className="rounded bg-potato-600 px-2 py-1 text-xs text-on-primary hover:bg-potato-700 disabled:opacity-50"
             >
               Save
             </button>

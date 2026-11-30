@@ -129,7 +129,7 @@ export default function TwoFactorChallengePage() {
             <Link
               to="/login"
               replace
-              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-potato-600 px-6 text-base font-medium text-white hover:bg-potato-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
+              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-potato-600 px-6 text-base font-medium text-on-primary hover:bg-potato-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
             >
               Back to sign in
             </Link>

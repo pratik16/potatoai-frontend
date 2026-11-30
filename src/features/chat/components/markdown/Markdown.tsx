@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { katexSlot, mathSlot, needsCode, needsMath, prismSlot, type LazySlot } from './lazyModules';
+import { CodeBlock, TableFrame } from './CodeBlock';
 
 type MarkdownProps = React.ComponentProps<typeof ReactMarkdown>;
 type PluginList = NonNullable<MarkdownProps['remarkPlugins']>;
@@ -52,9 +53,11 @@ export const Markdown = memo(function Markdown({ content, math: mathMode = 'type
     [hasMath, math, mathMod, katexMod],
   );
 
-  const components = useMemo<Components | undefined>(() => {
-    if (!prismMod) return undefined;
+  const components = useMemo<Components>(() => {
+    const frames: Components = { pre: CodeBlock, table: TableFrame };
+    if (!prismMod) return frames;
     return {
+      ...frames,
       code({ className, children, node: _node, ...rest }) {
         const lang = /language-([\w+#-]+)/.exec(className ?? '')?.[1]?.toLowerCase();
         const text = typeof children === 'string' ? children : Array.isArray(children) ? children.join('') : null;

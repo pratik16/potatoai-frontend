@@ -72,7 +72,7 @@ export function ChatErrorNotice({ onRetry }: ChatErrorNoticeProps) {
       // F038: /usage opens on Buy credits.
       detail = 'Buy a credit pack, or wait for your free credits to top up.';
       action = (
-        <Link to="/usage" className={`${actionClass} bg-potato-600 text-white hover:bg-potato-700`}>
+        <Link to="/usage" className={`${actionClass} bg-potato-600 text-on-primary hover:bg-potato-700`}>
           View credits
         </Link>
       );
@@ -83,7 +83,7 @@ export function ChatErrorNotice({ onRetry }: ChatErrorNoticeProps) {
         <button
           type="button"
           onClick={() => { dismiss(); navigate('/chat/new'); }}
-          className={`${actionClass} bg-potato-600 text-white hover:bg-potato-700`}
+          className={`${actionClass} bg-potato-600 text-on-primary hover:bg-potato-700`}
         >
           Start a new chat
         </button>

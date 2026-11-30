@@ -1,10 +1,10 @@
-interface Props { label: string; value: number | string; trend?: string; color?: string; }
+interface Props { label: string; value: number | string; trend?: string; }
 
-export function StatsCard({ label, value, trend, color }: Props) {
+export function StatsCard({ label, value, trend }: Props) {
   return (
-    <div className="rounded-xl border border-surface-3 bg-surface-1 p-4">
-      <p className="text-xs text-gray-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold" style={color ? { color } : { color: 'white' }}>{value}</p>
+    <div className="rounded-xl border border-line bg-surface-1 p-4">
+      <p className="text-xs text-fg-secondary">{label}</p>
+      <p className="mt-1 text-2xl font-bold text-fg">{value}</p>
       {trend && <p className="mt-1 text-xs text-green-400">{trend} vs last month</p>}
     </div>
   );

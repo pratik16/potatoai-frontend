@@ -274,9 +274,9 @@ export function ChatArea() {
         onPointerDown={userInput}
         data-testid="chat-scroll"
         data-following={stuck}
-        className="flex-1 overflow-y-auto px-4 py-4 [overflow-anchor:none]"
+        className="flex-1 overflow-y-auto px-4 pb-4 pt-7 sm:px-6 [overflow-anchor:none]"
       >
-        <div className="mx-auto max-w-3xl" style={floor ? { minHeight: floor - 32 } : undefined}>
+        <div className="mx-auto max-w-3xl" style={floor ? { minHeight: floor - 44 } : undefined}>
           {isLoadingOlder && (
             <div className="flex justify-center py-3">
               <Spinner className="h-5 w-5" />
@@ -324,7 +324,7 @@ export function ChatArea() {
           type="button"
           onClick={jumpToLatest}
           data-testid="jump-to-latest"
-          className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-surface-3 bg-surface-1 px-3 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:py-2.5"
+          className="absolute bottom-3 left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-1.5 rounded-full border border-line-strong bg-raised px-4 text-xs font-medium text-fg shadow-raised hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:min-h-11"
         >
           <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
           Jump to latest

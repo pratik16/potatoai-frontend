@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import { useAppSelector } from '../app/hooks';
-import { applyTheme, readStoredThemeMode, type ThemeMode, type UiTheme } from '../utils/theme';
+import { applyTheme, effectiveUiTheme, readStoredThemeMode, readStoredUiTheme, type ThemeMode } from '../utils/theme';
 
 export function useTheme() {
   const user = useAppSelector((s) => s.auth.user);
-  // Potato is temporarily hidden from the appearance picker pending a redesign;
-  // force Claude even for accounts with an old stored ui_theme of 'potato'.
-  const uiTheme: UiTheme = 'claude';
+  // The saved scheme, drawn only if it is switched on (CLAUDE_THEME_ENABLED). A saved
+  // 'claude' renders the default and is never written back.
+  const uiTheme = effectiveUiTheme(user?.ui_theme ?? readStoredUiTheme());
   const mode: ThemeMode = user?.theme ?? readStoredThemeMode();
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { Ghost } from 'lucide-react';
+import { topBarPill } from './topBarStyles';
 import { clsx } from 'clsx';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { setNewChatTemporary } from '../chatSlice';
@@ -12,9 +13,9 @@ export function TemporaryChatBanner({ className }: { className?: string }) {
     <div
       role="note"
       data-testid="temporary-banner"
-      className={clsx('flex items-start gap-2 rounded-lg border border-dashed border-surface-4 bg-surface-1 px-3 py-2 text-xs text-gray-300', className)}
+      className={clsx('flex items-start gap-2 rounded-xl border border-dashed border-line-strong px-3 py-2 text-xs text-fg-secondary', className)}
     >
-      <Ghost className="mt-0.5 h-3.5 w-3.5 shrink-0 text-potato-500" aria-hidden="true" />
+      <Ghost className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{TEMPORARY_CHAT_COPY}</span>
     </div>
   );
@@ -32,13 +33,9 @@ export function TemporaryChatToggle() {
       onClick={() => dispatch(setNewChatTemporary(!on))}
       data-testid="temporary-toggle"
       title={on ? 'Turn off temporary chat' : 'Start a temporary chat'}
-      className={clsx(
-        'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 [@media(pointer:coarse)]:min-h-[44px]',
-        on ? 'border-potato-500 bg-potato-600 text-white' : 'border-surface-3 text-gray-400 hover:bg-surface-2 hover:text-white',
-      )}
+      className={clsx(topBarPill, on && 'border-transparent bg-toggled text-toggled-fg hover:bg-toggled')}
     >
-      <Ghost className="h-3.5 w-3.5" aria-hidden="true" />
+      <Ghost className="h-4 w-4" aria-hidden="true" />
       Temporary chat
     </button>
   );

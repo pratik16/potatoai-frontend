@@ -5,9 +5,7 @@ import { clsx } from 'clsx';
 import type { Message, Attachment } from '../../../types/chat.types';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { requestEdit } from '../../../app/uiSlice';
-import { Avatar } from '../../../components/ui/Avatar';
 import { ModelAttribution } from './ModelAttribution';
-import { useModelLookup } from '../useModelLookup';
 import { ThinkingBlock } from './ThinkingBlock';
 import { MessageActions, type RegenerateTarget } from './MessageActions';
 import { UserMessageActions } from './UserMessageActions';
@@ -24,16 +22,16 @@ function AttachmentNames({ attachments }: { attachments: Attachment[] }) {
   const named = attachments.filter((a) => !a.s3_url || !a.mime_type?.startsWith('image/'));
   if (!named.length) return null;
   return (
-    <ul className="mb-2 flex flex-wrap justify-end gap-2" aria-label="Attachments">
+    <ul className="flex flex-wrap justify-end gap-2" aria-label="Attachments">
       {named.map((a, i) => (
-        <li key={i} className="flex max-w-full items-center gap-1.5 rounded-lg border border-surface-3 bg-surface-1 px-2.5 py-1 text-xs text-gray-400">
-          <Paperclip className="h-3 w-3 shrink-0" aria-hidden="true" />
+        <li key={i} className="flex max-w-full items-center gap-2 rounded-[14px] border border-line px-3 py-2 text-[13px] text-fg">
+          <Paperclip className="h-3.5 w-3.5 shrink-0 text-fg-secondary" aria-hidden="true" />
           <span className="truncate">{a.filename}</span>
           {a.truncated && (
             <span
               data-testid="attachment-truncated"
-              className="shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-[11px]"
-              style={{ color: 'var(--color-warning-text, #b45309)' }}
+              className="shrink-0 rounded px-1.5 py-0.5 text-[11px]"
+              style={{ backgroundColor: 'var(--color-warning-bg)', color: 'var(--color-warning-text, #b45309)' }}
               title="The file is longer than the AI can read at once (50,000 characters, or 500 rows of a spreadsheet). It read only the first part."
             >
               truncated
@@ -51,7 +49,7 @@ function MemoryMarker() {
     <Link
       to="/settings?section=memory"
       data-testid="memory-updated"
-      className="mt-1 inline-flex items-center gap-1 rounded text-xs text-gray-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
+      className="inline-flex min-h-11 items-center gap-1 self-start rounded text-xs text-fg-secondary hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
     >
       <Brain className="h-3 w-3" aria-hidden="true" /> Memory updated
     </Link>
@@ -62,13 +60,13 @@ function AttachmentImages({ attachments }: { attachments: Attachment[] }) {
   const images = attachments.filter((a) => a.mime_type?.startsWith('image/') && a.s3_url);
   if (!images.length) return null;
   return (
-    <div className="mb-2 flex flex-wrap gap-2">
+    <div className="flex flex-wrap justify-end gap-2">
       {images.map((img, i) => (
         <a key={i} href={img.s3_url} target="_blank" rel="noopener noreferrer" title={img.filename}>
           <img
             src={img.s3_url}
             alt={img.filename}
-            className="max-h-48 max-w-xs rounded-xl border border-white/10 object-cover shadow"
+            className="max-h-48 max-w-full rounded-2xl border border-line object-cover sm:max-w-xs"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
           />
         </a>
@@ -98,8 +96,6 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
   // instead of being mangled by markdown escapes, just without KaTeX typesetting.
   const mathOn = user?.math_rendering !== false;
   const isUser = message.role === 'user';
-  const lookup = useModelLookup();
-  const answered = lookup(message.model);
   // F006: Edit opens the text inline; saving sends it into a new branch chat.
   const [editing, setEditing] = useState(false);
   const { editAndSend } = useBranch();
@@ -130,12 +126,12 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
         data-testid="summary-card"
         aria-labelledby={`summary-${msgId}`}
         className={clsx(
-          'mb-6 rounded-xl border border-surface-3 bg-surface-1 p-4 transition-shadow',
+          'mb-7 rounded-2xl border border-line bg-surface-1 p-4 transition-shadow',
           highlighted && 'ring-2 ring-potato-500',
         )}
       >
         <h3 id={`summary-${msgId}`} className="mb-2 flex items-center gap-2 text-sm font-medium text-white">
-          <ScrollText className="h-4 w-4 text-potato-500" aria-hidden="true" /> Summary of the previous chat
+          <ScrollText className="h-4 w-4 text-fg-secondary" aria-hidden="true" /> Summary of the previous chat
         </h3>
         <p className="mb-3 text-xs text-gray-500">The model reads this summary in place of the earlier messages.</p>
         <div className="prose prose-invert prose-sm max-w-none">
@@ -145,44 +141,19 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
     );
   }
 
-  return (
-    <div
-      data-message-role={message.role}
-      data-message-id={msgId}
-      data-highlighted={highlighted || undefined}
-      className={clsx(
-        'group mb-6 flex gap-3 rounded-xl transition-shadow',
-        isUser && 'flex-row-reverse',
-        highlighted && 'ring-2 ring-potato-500 ring-offset-4 ring-offset-surface-0',
-      )}
-    >
-      {isUser ? (
-        <Avatar src={user?.avatar_url} name={user?.full_name ?? user?.username} size="sm" />
-      ) : (
-        <div
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-          style={{ backgroundColor: answered?.colour ?? '#7c3aed' }}
-          aria-hidden="true"
-        >
-          {(message.model_name || answered?.name || 'AI')[0]}
-        </div>
-      )}
+  const prose = 'prose prose-invert max-w-none text-[15px] leading-[1.65] prose-p:my-0 prose-headings:mb-2 prose-headings:mt-4 [&>*]:mb-0 [&>*+*]:mt-3';
 
-      <div className={clsx(editing ? 'w-full max-w-[90%] sm:max-w-[75%]' : 'max-w-[75%]', 'min-w-0')}>
-        {!isUser && (
-          <ModelAttribution
-            model={message.model}
-            modelName={message.model_name}
-            requestedModel={message.requested_model}
-            routeReason={message.route_reason}
-            routedFrom={message.routed_from}
-            questionType={message.question_type}
-          />
+  if (isUser) {
+    return (
+      <div
+        data-message-role={message.role}
+        data-message-id={msgId}
+        data-highlighted={highlighted || undefined}
+        className={clsx(
+          'group mb-4 flex flex-col items-end gap-2 rounded-2xl transition-shadow',
+          highlighted && 'ring-2 ring-potato-500 ring-offset-4 ring-offset-surface-0',
         )}
-
-        {message.thinking_content && <ThinkingBlock content={message.thinking_content} />}
-
-        {/* Uploaded image attachments */}
+      >
         {message.attachments && message.attachments.length > 0 && (
           <>
             <AttachmentImages attachments={message.attachments} />
@@ -190,55 +161,89 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
           </>
         )}
 
-        {isUser && editing && (
-          <MessageEditor
-            initial={message.content}
-            hasAttachments={(message.attachments?.length ?? 0) > 0}
-            onCancel={cancelEdit}
-            onSubmit={(content) => editAndSend(msgId, content)}
-          />
-        )}
-
-        {(isUser || message.content?.trim()) && !(isUser && editing) && (
-          <div className={clsx(isUser ? 'rounded-2xl bg-surface-2 px-4 py-3 text-sm text-white' : 'prose prose-invert prose-sm max-w-none')}>
-            {isUser ? (
-              <span className="whitespace-pre-wrap">{message.content}</span>
-            ) : (
-              <Markdown content={message.content} math={mathOn ? 'typeset' : 'source'} />
-            )}
+        {editing ? (
+          <div className="w-full sm:max-w-[85%]">
+            <MessageEditor
+              initial={message.content}
+              hasAttachments={(message.attachments?.length ?? 0) > 0}
+              onCancel={cancelEdit}
+              onSubmit={(content) => editAndSend(msgId, content)}
+            />
+          </div>
+        ) : (
+          <div data-testid="user-bubble" className="max-w-[85%] break-words rounded-[22px] bg-bubble px-[18px] py-3 text-[15px] leading-normal text-fg sm:max-w-[70%]">
+            <span className="whitespace-pre-wrap">{message.content}</span>
           </div>
         )}
 
-        {/* Generated / edited image output */}
-        {!isUser && message.image_asset_id && !message.image_url && !message.image_error && (
-          <div className="mt-3 flex items-center gap-2 text-xs text-gray-400">
-            <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-            </svg>
-            Generating image…
-          </div>
-        )}
-        {!isUser && !message.image_url && message.image_error && (
-          <div className="mt-3 text-xs text-red-400">{message.image_error}</div>
-        )}
-        {!isUser && message.image_url && (
-          <div className="mt-3">
-            <a href={message.image_url} target="_blank" rel="noopener noreferrer" title="View full size">
-              <img
-                src={message.image_url}
-                alt="Generated"
-                className="max-w-sm rounded-xl border border-white/10 shadow-lg"
-                style={{ maxWidth: '100%' }}
-              />
-            </a>
-          </div>
-        )}
-
-        {!isUser && !readOnly && message.memory_updated && <MemoryMarker />}
-        {!isUser && <MessageActions message={message} regenerate={regenerate} readOnly={readOnly} />}
-        {isUser && !readOnly && !editing && <UserMessageActions message={message} onEdit={() => setEditing(true)} />}
+        {!readOnly && !editing && <UserMessageActions message={message} onEdit={() => setEditing(true)} />}
       </div>
-    </div>
+    );
+  }
+
+  // A reply: no bubble, full width of the reading column (contract phase6.md §2).
+  return (
+    <article
+      data-message-role={message.role}
+      data-message-id={msgId}
+      data-highlighted={highlighted || undefined}
+      className={clsx(
+        'group mb-7 flex min-w-0 flex-col gap-3 rounded-xl transition-shadow',
+        highlighted && 'ring-2 ring-potato-500 ring-offset-4 ring-offset-surface-0',
+      )}
+    >
+      <ModelAttribution
+        model={message.model}
+        modelName={message.model_name}
+        requestedModel={message.requested_model}
+        routeReason={message.route_reason}
+        routedFrom={message.routed_from}
+        questionType={message.question_type}
+      />
+
+      {message.thinking_content && <ThinkingBlock content={message.thinking_content} />}
+
+      {message.attachments && message.attachments.length > 0 && (
+        <>
+          <AttachmentImages attachments={message.attachments} />
+          <AttachmentNames attachments={message.attachments} />
+        </>
+      )}
+
+      {message.content?.trim() && (
+        <div className={prose}>
+          <Markdown content={message.content} math={mathOn ? 'typeset' : 'source'} />
+        </div>
+      )}
+
+      {/* Generated / edited image output */}
+      {message.image_asset_id && !message.image_url && !message.image_error && (
+        <div className="flex items-center gap-2 text-xs text-fg-secondary">
+          <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+          </svg>
+          Generating image…
+        </div>
+      )}
+      {!message.image_url && message.image_error && (
+        <div className="text-xs text-red-400">{message.image_error}</div>
+      )}
+      {message.image_url && (
+        <div>
+          <a href={message.image_url} target="_blank" rel="noopener noreferrer" title="View full size">
+            <img
+              src={message.image_url}
+              alt="Generated"
+              className="max-w-sm rounded-2xl border border-line"
+              style={{ maxWidth: '100%' }}
+            />
+          </a>
+        </div>
+      )}
+
+      {!readOnly && message.memory_updated && <MemoryMarker />}
+      <MessageActions message={message} regenerate={regenerate} readOnly={readOnly} />
+    </article>
   );
 });

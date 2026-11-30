@@ -1,13 +1,12 @@
-import { CalendarDays, FileText, Lightbulb, Mail, Pin } from 'lucide-react';
+import { Pin } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { fillComposer } from '../../../app/uiSlice';
 import { useGetPinnedPromptsQuery } from '../../prompts/promptsApi';
 import { STARTER_DEFAULTS, type StarterCard } from '../starterPrompts';
 
-const ICONS = { concept: Lightbulb, email: Mail, summary: FileText, week: CalendarDays } as const;
-
 /**
- * U09 (contract phase5.md §4): up to 4 cards above the composer on an empty new chat. The
+ * U09 (contract phase5.md §4): up to 4 cards under the composer on an empty new chat (2×2,
+ * Phase 6). The
  * user's pinned prompts come first (most recent first), topped up with the built-in
  * defaults. A click fills the composer and never sends.
  *
@@ -23,31 +22,36 @@ export function StarterPrompts() {
   if (hasMessages) return null;
 
   const cards: StarterCard[] = [
-    ...(pinned ?? []).map((p) => ({ id: `pinned-${p.id}`, title: p.title, body: p.content, pinned: true })),
+    ...(pinned ?? []).map((p) => ({
+      id: `pinned-${p.id}`, title: p.title, body: p.content, pinned: true,
+      hint: p.content.replace(/\s+/g, ' ').trim(),
+    })),
     ...STARTER_DEFAULTS,
   ].slice(0, 4);
 
   return (
-    <section aria-label="Starter prompts" className="mt-3" data-testid="starter-prompts">
-      <ul className="grid grid-cols-2 gap-2">
+    <section aria-label="Starter prompts" className="w-full" data-testid="starter-prompts">
+      <ul className="grid grid-cols-2 gap-2.5">
         {cards.map((c) => {
-          const Icon = c.pinned ? Pin : ICONS[c.icon ?? 'concept'];
+          const hintId = `starter-hint-${c.id}`;
           return (
-            <li key={c.id} className="min-w-0">
+            // The button stretches over the whole card (after:inset-0), so the hint line is
+            // part of the click target but not of the button's name: it describes it instead.
+            <li key={c.id} className="relative flex min-h-16 min-w-0 flex-col justify-center gap-0.5 rounded-2xl border border-line px-4 py-3 transition-colors hover:bg-surface-2">
               <button
                 type="button"
                 onClick={() => dispatch(fillComposer(c.body))}
                 data-testid="starter-card"
                 data-pinned={c.pinned || undefined}
+                aria-describedby={hintId}
                 title={c.pinned ? `Pinned prompt: ${c.title}` : c.title}
-                className="flex h-full min-h-11 w-full items-start gap-2 rounded-xl border border-surface-3 bg-surface-1 px-3 py-2.5 text-left text-sm text-gray-300 transition-colors hover:border-potato-500 hover:bg-surface-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500"
+                className="min-w-0 break-words text-left sm:truncate text-sm font-medium text-fg after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-potato-500"
               >
-                <Icon className="mt-0.5 h-4 w-4 shrink-0 text-potato-500" aria-hidden="true" />
-                <span className="min-w-0 break-words line-clamp-2">
-                  {c.pinned && <span className="sr-only">Pinned: </span>}
-                  {c.title}
-                </span>
+                {c.pinned && <Pin className="mr-1.5 inline h-3.5 w-3.5 align-[-2px] text-fg-secondary" aria-hidden="true" />}
+                {c.pinned && <span className="sr-only">Pinned: </span>}
+                {c.title}
               </button>
+              <span id={hintId} className="min-w-0 line-clamp-2 text-[13px] sm:line-clamp-1 text-fg-secondary">{c.hint}</span>
             </li>
           );
         })}
