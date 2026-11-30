@@ -66,7 +66,12 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
   const msgId   = message._id ?? message.id;
   // U13 (phase5.md §1): "412 tokens · 9 credits" while Settings > Show token count is on.
   const usage   = showTokens ? replyUsageLabel(message.output_tokens, message.credits_deducted) : null;
-  const current = message.feedback ?? null;
+  // The vote this reply shows: the user's own latest click, once made, wins over the store.
+  // A transcript refetch already in flight when they click (right after a send) lands after
+  // the optimistic update and would wipe it, though the API stored the vote. A reload reads
+  // the stored vote from the server.
+  const [override, setOverride] = useState<{ vote: FeedbackVote | null } | null>(null);
+  const current = override ? override.vote : (message.feedback ?? null);
   const reading = readingId !== null && readingId === msgId;
   const toggleRead = () => {
     if (reading) stopReadAloud();
@@ -87,12 +92,16 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
   const rate = async (vote: FeedbackVote) => {
     if (!canRate || votePending) return;
     const next = current === vote ? null : vote;
+    const before = current;
+    setOverride({ vote: next });
     dispatch(updateMessageById({ id: msgId, update: { feedback: next } }));
     setVotePending(true);
     try {
       await submitFeedback({ chatId: chatId!, msgId, vote: next }).unwrap();
+      dispatch(updateMessageById({ id: msgId, update: { feedback: next } }));
     } catch {
-      dispatch(updateMessageById({ id: msgId, update: { feedback: current } }));
+      setOverride(null);
+      dispatch(updateMessageById({ id: msgId, update: { feedback: before } }));
       dispatch(showToast({ message: "Couldn't save your rating. Please try again.", type: 'error' }));
     } finally {
       setVotePending(false);
