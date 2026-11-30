@@ -18,6 +18,8 @@ export interface User {
   memory_enabled:      boolean;
   /** Phase 4 §5: when the one-time "Memory is on" notice was dismissed; null = not yet. Optional: not on every payload. */
   memory_notice_seen_at?: string | null;
+  /** Phase 5 §2: when the one-time Auto tip was dismissed; null = not yet. Optional: older payloads omit it. */
+  auto_tip_seen_at?: string | null;
   thinking_enabled:    boolean;
   math_rendering:      boolean;
   diagram_rendering:   boolean;
