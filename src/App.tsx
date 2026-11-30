@@ -20,6 +20,7 @@ const GithubOAuthCallbackPage = lazy(() => import('./pages/GithubOAuthCallbackPa
 const SharedChatPage      = lazy(() => import('./pages/SharedChatPage'));
 const PrivacyPolicyPage        = lazy(() => import('./pages/PrivacyPolicyPage'));
 const DeleteAccountRequestPage = lazy(() => import('./pages/DeleteAccountRequestPage'));
+const StatusPage               = lazy(() => import('./pages/StatusPage'));
 const NewChatPage         = lazy(() => import('./pages/NewChatPage'));
 const ChatPage            = lazy(() => import('./pages/ChatPage'));
 const ProjectsPage        = lazy(() => import('./pages/ProjectsPage'));
@@ -75,6 +76,9 @@ export default function App() {
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route path="/delete-account" element={<DeleteAccountRequestPage />} />
         <Route path="/data" element={<YourDataPage />} />
+
+        {/* Public service status (F025) */}
+        <Route path="/status" element={<StatusPage />} />
 
         {/* App routes */}
         <Route

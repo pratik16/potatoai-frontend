@@ -15,6 +15,7 @@ import type { SendOnOpen } from '../features/chat/useBranch';
 import { isPollingChat, startReplyPolling, stopReplyPolling, wasSettled } from '../features/chat/replyPolling';
 import { resetStream } from '../features/chat/streamingSlice';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { stopReadAloud } from '../features/chat/readAloud';
 
 export default function ChatPage() {
   const { chatId } = useParams<{ chatId: string }>();
@@ -68,6 +69,8 @@ export default function ChatPage() {
   // a re-read of the same chat must not blank it, or the optimistic first message of a
   // new chat vanishes until the reply ends and the reader's scroll position is lost.
   useEffect(() => () => { dispatch(setActiveChat(null)); }, [chatId, dispatch]);
+  // U12: leaving the chat stops a reply being read aloud.
+  useEffect(() => () => { stopReadAloud(); }, [chatId]);
 
   // F006 Edit: the branch chat opens with the edited text in router state. Send it once,
   // after the copied transcript is on screen, then drop it from history so a reload or

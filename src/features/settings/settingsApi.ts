@@ -44,6 +44,19 @@ export const settingsApi = createApi({
       query: (body) => ({ url: '/user/settings', method: 'PUT', body }),
       invalidatesTags: ['Settings'],
     }),
+    /**
+     * U10 (phase5.md §2): the one-time Auto tip was dismissed. Idempotent, 204. Optimistic:
+     * the cached settings say "seen" at once; a failed write is silent (the tip stays
+     * dismissed for this session through ui.autoTipDismissed).
+     */
+    markAutoTipSeen: builder.mutation<void, void>({
+      query: () => ({ url: '/user/auto-tip-seen', method: 'POST' }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        const at = new Date().toISOString();
+        dispatch(settingsApi.util.updateQueryData('getSettings', undefined, (d) => { d.auto_tip_seen_at = at; }));
+        try { await queryFulfilled; } catch { /* silent by contract */ }
+      },
+    }),
     changePassword: builder.mutation<{ message: string }, { current_password: string; password: string; password_confirmation: string }>({
       query: (body) => ({ url: '/user/password', method: 'PUT', body }),
     }),
@@ -151,6 +164,7 @@ interface ApiKey {
 export const {
   useGetSettingsQuery,
   useUpdateSettingsMutation,
+  useMarkAutoTipSeenMutation,
   useChangePasswordMutation,
   useUploadAvatarMutation,
   useRemoveAvatarMutation,

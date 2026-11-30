@@ -45,7 +45,7 @@ export function AIPreferencesSection() {
         />
         <ToggleRow
           label="Show token count"
-          desc="Show how many tokens each reply used."
+          desc="Show how many tokens each reply used and what it cost in credits."
           checked={user.show_token_count === true}
           onChange={(v) => toggle('show_token_count', v)}
         />

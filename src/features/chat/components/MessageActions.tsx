@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { clsx } from 'clsx';
-import { Copy, ThumbsUp, ThumbsDown, RotateCcw, GitBranch } from 'lucide-react';
+import { Copy, ThumbsUp, ThumbsDown, RotateCcw, GitBranch, Volume2, Square } from 'lucide-react';
 import { showToast } from '../../../app/uiSlice';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
@@ -10,6 +10,8 @@ import { useSubmitFeedbackMutation } from '../chatApi';
 import type { FeedbackVote, Message } from '../../../types/chat.types';
 import { useBranch } from '../useBranch';
 import { useIsTemporaryChat } from '../useTemporaryChat';
+import { replyUsageLabel } from '../../../utils/formatReplyCost';
+import { isReadAloudSupported, readAloud, stopReadAloud, useReadingAloudId } from '../readAloud';
 
 /** What Regenerate needs about this reply's place in the transcript (computed by ChatArea). */
 export interface RegenerateTarget {
@@ -53,9 +55,19 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
   const { branchFrom, isBranching } = useBranch();
   const [votePending, setVotePending] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // U12: one reply reads at a time; this reply's button shows Stop while it is the one.
+  const [canSpeak] = useState(isReadAloudSupported);
+  const readingId  = useReadingAloudId();
 
   const msgId   = message._id ?? message.id;
+  // U13 (phase5.md §1): "412 tokens · 9 credits" while Settings > Show token count is on.
+  const usage   = showTokens ? replyUsageLabel(message.output_tokens, message.credits_deducted) : null;
   const current = message.feedback ?? null;
+  const reading = readingId !== null && readingId === msgId;
+  const toggleRead = () => {
+    if (reading) stopReadAloud();
+    else readAloud(msgId, message.content);
+  };
   const canRate = !readOnly && !!chatId && isServerMessageId(msgId);
 
   const copy = async () => {
@@ -116,12 +128,28 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
       className={clsx(
         'mt-1 flex items-center gap-0.5 opacity-100 transition-opacity',
         // Hover-reveal only where hovering exists; focus-within keeps it visible for keyboards.
-        '[@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100',
+        // While this reply is being read, Stop stays visible without hovering.
+        !reading && '[@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100',
       )}
     >
       <button type="button" onClick={copy} aria-label="Copy reply" title="Copy reply" className={iconButton}>
         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
+
+      {canSpeak && message.content?.trim() && (
+        <button
+          type="button"
+          onClick={toggleRead}
+          aria-label={reading ? 'Stop reading aloud' : 'Read aloud'}
+          title={reading ? 'Stop reading (Esc)' : 'Read aloud'}
+          data-testid="read-aloud"
+          className={clsx(iconButton, reading && 'bg-potato-500/10 text-potato-600 hover:text-potato-700')}
+        >
+          {reading
+            ? <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+            : <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />}
+        </button>
+      )}
 
       {canRate && (
         <>
@@ -180,8 +208,8 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
         </button>
       )}
 
-      {showTokens && (message.output_tokens ?? 0) > 0 && (
-        <span className="ml-2 text-xs text-gray-600" data-testid="token-count">{message.output_tokens} tokens</span>
+      {usage && (
+        <span className="ml-2 text-xs text-gray-600" data-testid="token-count">{usage}</span>
       )}
 
       {regenerate && (

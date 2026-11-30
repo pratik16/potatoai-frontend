@@ -145,6 +145,8 @@ export default function LandingPage() {
         <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <Link to="/privacy" className="hover:text-gray-400">Privacy Policy</Link>
           <span aria-hidden>·</span>
+          <Link to="/status" className="hover:text-gray-400">Status</Link>
+          <span aria-hidden>·</span>
           <Link to="/login" className="hover:text-gray-400">Sign in</Link>
         </p>
       </footer>

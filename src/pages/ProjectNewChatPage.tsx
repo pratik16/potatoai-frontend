@@ -5,6 +5,7 @@ import { useAppDispatch } from '../app/hooks';
 import { setActiveChat, clearMessages, setModel } from '../features/chat/chatSlice';
 import { useGetProjectQuery } from '../features/projects/projectsApi';
 import { MessageInput } from '../features/chat/components/MessageInput';
+import { StarterPrompts } from '../features/chat/components/StarterPrompts';
 import { Spinner } from '../components/ui/Spinner';
 import { MODEL_NAMES } from '../utils/modelConfig';
 
@@ -76,6 +77,7 @@ export default function ProjectNewChatPage() {
         <p className="mt-4 text-sm text-gray-500">Send a message below to start.</p>
       </div>
 
+      <div className="mx-auto w-full max-w-3xl px-4"><StarterPrompts /></div>
       <MessageInput projectId={projectId} />
     </div>
   );

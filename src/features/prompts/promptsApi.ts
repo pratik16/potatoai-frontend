@@ -26,6 +26,16 @@ export const promptsApi = createApi({
       transformResponse: (r: { data: Prompt[] }) => r.data,
       providesTags: ['Prompts'],
     }),
+    /**
+     * U09 (phase5.md §4): up to 4 pinned prompts, most recent first, for the starter cards.
+     * Asks the API for pinned only; filters and trims here too, so an API that ignores the
+     * params still gives the right cards.
+     */
+    getPinnedPrompts: builder.query<Prompt[], void>({
+      query: () => '/prompts?pinned=1&limit=4',
+      transformResponse: (r: { data: Prompt[] }) => (r.data ?? []).filter((p) => p.is_pinned).slice(0, 4),
+      providesTags: ['Prompts'],
+    }),
     createPrompt: builder.mutation<Prompt, { title: string; content: string; category?: string }>({
       query:           (body) => ({ url: '/prompts', method: 'POST', body }),
       transformResponse: (r: { data: Prompt }) => r.data,
@@ -45,6 +55,7 @@ export const promptsApi = createApi({
 
 export const {
   useGetPromptsQuery,
+  useGetPinnedPromptsQuery,
   useCreatePromptMutation,
   useDeletePromptMutation,
   useTogglePinMutation,

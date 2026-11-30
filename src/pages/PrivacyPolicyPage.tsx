@@ -3,7 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { useTheme } from '../hooks/useTheme';
 import { BrandLogo } from '../components/BrandLogo';
 
-const LAST_UPDATED = 'November 29, 2026';
+const LAST_UPDATED = 'November 30, 2026';
 const SUPPORT_EMAIL = 'support@potatoaihub.com';
 const SITE_URL = 'https://potatoaihub.com';
 
@@ -183,6 +183,14 @@ export default function PrivacyPolicyPage() {
               <strong>Google / GitHub</strong> — if you use social sign-in.
             </li>
             <li>
+              <strong>Your browser&rsquo;s or phone&rsquo;s speech services</strong> — voice typing uses
+              your browser&rsquo;s or phone&rsquo;s speech-to-text service, which may be provided by
+              Google or Apple (in Chrome, the audio goes to Google&rsquo;s speech service). We never
+              receive the audio, only the text you choose to send. Read aloud uses the device&rsquo;s
+              text-to-speech voices; some of those voices work online, in which case the reply text
+              goes to the voice&rsquo;s provider.
+            </li>
+            <li>
               <strong>Hosting and infrastructure</strong> providers that store or transmit data on
               our behalf (for example cloud servers and databases).
             </li>
@@ -286,6 +294,10 @@ export default function PrivacyPolicyPage() {
         <p className="mb-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <Link to="/delete-account" className="text-potato-500 hover:text-potato-400">
             Request account deletion
+          </Link>
+          <span aria-hidden>·</span>
+          <Link to="/status" className="text-potato-500 hover:text-potato-400">
+            Service status
           </Link>
         </p>
         <Link to="/login" className="text-potato-500 hover:text-potato-400">

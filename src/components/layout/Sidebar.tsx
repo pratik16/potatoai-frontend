@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Search, ChevronLeft, Star, FolderKanban, X, WifiOff } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
@@ -21,7 +21,15 @@ export function Sidebar() {
   const user         = useAppSelector((s) => s.auth.user);
   const activeChatId = useAppSelector((s) => s.chat.activeChatId);
   const isOnline     = useAppSelector((s) => s.ui.isOnline);
+  const focusRequest = useAppSelector((s) => s.ui.searchFocusRequest);
+  const searchRef    = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
+  // U05: Ctrl/Cmd+K opens the sidebar (if closed) and puts the cursor in search.
+  useEffect(() => {
+    if (focusRequest === 0) return;
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  }, [focusRequest]);
   // F003 (phase4.md §1): the server is asked 300ms after typing stops, from 2 characters.
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -96,6 +104,7 @@ export function Sidebar() {
         <div role="search" className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm text-gray-500 focus-within:ring-2 focus-within:ring-potato-500">
           <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <input
+            ref={searchRef}
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

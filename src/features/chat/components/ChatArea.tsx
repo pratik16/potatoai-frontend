@@ -35,6 +35,7 @@ export function ChatArea() {
   const thinking         = useAppSelector((s) => s.streaming.thinkingContent);
   const streamChatId     = useAppSelector((s) => s.streaming.chatId);
   const activeChatId     = useAppSelector((s) => s.chat.activeChatId);
+  const editRequest      = useAppSelector((s) => s.ui.editRequest);
   // The reply being written belongs to one chat; don't draw it under another one.
   const showLiveReply    = isStreaming && (!streamChatId || streamChatId === activeChatId);
 
@@ -244,6 +245,15 @@ export function ChatArea() {
     const t = window.setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
     return () => window.clearTimeout(t);
   }, [highlightId]);
+
+  // U05: the message the Up-arrow shortcut opens must be on screen to open its editor.
+  useEffect(() => {
+    if (!editRequest) return;
+    const idx = messages.findIndex((m) => (m._id ?? m.id) === editRequest);
+    if (idx < 0) return;
+    programmaticRef.current = true;
+    rowVirtualizer.scrollToIndex(idx, { align: 'auto' });
+  }, [editRequest, messages, rowVirtualizer]);
 
   const jumpToLatest = () => {
     setStuck(true);

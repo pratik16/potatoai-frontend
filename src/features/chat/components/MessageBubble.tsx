@@ -1,9 +1,10 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Paperclip, Brain, ScrollText } from 'lucide-react';
 import { clsx } from 'clsx';
 import type { Message, Attachment } from '../../../types/chat.types';
-import { useAppSelector } from '../../../app/hooks';
+import { useAppDispatch, useAppSelector } from '../../../app/hooks';
+import { requestEdit } from '../../../app/uiSlice';
 import { Avatar } from '../../../components/ui/Avatar';
 import { ModelAttribution } from './ModelAttribution';
 import { useModelLookup } from '../useModelLookup';
@@ -103,6 +104,22 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
   const [editing, setEditing] = useState(false);
   const { editAndSend } = useBranch();
   const msgId = message._id ?? message.id;
+  const dispatch = useAppDispatch();
+  // U05: Up arrow in the empty composer opens this message's editor (MessageInput decides
+  // whether it is editable). Consumed here once the row is on screen.
+  const editRequested = useAppSelector((s) => isUser && !readOnly && s.ui.editRequest === msgId);
+  useEffect(() => {
+    if (!editRequested) return;
+    setEditing(true);
+    dispatch(requestEdit(null));
+  }, [editRequested, dispatch]);
+  const cancelEdit = () => {
+    setEditing(false);
+    // Back to the composer, where the shortcut came from (or where typing continues).
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>('[data-composer]')?.focus();
+    });
+  };
 
   // G03 (phase4.md §4): the chat continued from a summary opens with it, as its own card.
   if (message.kind === 'summary') {
@@ -177,7 +194,7 @@ export const MessageBubble = memo(function MessageBubble({ message, regenerate, 
           <MessageEditor
             initial={message.content}
             hasAttachments={(message.attachments?.length ?? 0) > 0}
-            onCancel={() => setEditing(false)}
+            onCancel={cancelEdit}
             onSubmit={(content) => editAndSend(msgId, content)}
           />
         )}

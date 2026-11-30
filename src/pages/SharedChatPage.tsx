@@ -9,6 +9,7 @@ import { BrandLogo } from '../components/BrandLogo';
 import { MessageBubble } from '../features/chat/components/MessageBubble';
 import { useTheme } from '../hooks/useTheme';
 import type { ApiErrorBody } from '../utils/apiError';
+import { isReadingAloud, stopReadAloud } from '../features/chat/readAloud';
 import type { Attachment, Message } from '../types/chat.types';
 
 /** One message as `GET /api/shared/{token}` returns it (contract phase3.md §3): no thinking, no costs. */
@@ -84,6 +85,15 @@ export default function SharedChatPage() {
     }
   }, [token]);
 
+  // U12 here too: Esc stops a reply being read aloud, and so does leaving the page.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && isReadingAloud()) stopReadAloud();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); stopReadAloud(); };
+  }, []);
+
   useEffect(() => {
     const ctl = new AbortController();
     void load(ctl.signal);
@@ -122,6 +132,11 @@ export default function SharedChatPage() {
         <h1 className="mb-2 text-2xl font-bold text-white">{copy.title}</h1>
         <p className="mb-6 max-w-sm text-gray-400">{copy.body}</p>
         {retryable && <Button type="button" onClick={() => void load()} className="mb-4 min-h-11">Try again</Button>}
+        {state.kind === 'error' && (
+          <p className="mb-4 text-sm text-gray-400">
+            <Link to="/status" className="text-potato-500 underline hover:text-potato-400">Check our status page</Link>
+          </p>
+        )}
         <Link to="/login" className="text-sm text-potato-500 hover:text-potato-400">Sign in to PotatoChat →</Link>
       </div>
     );

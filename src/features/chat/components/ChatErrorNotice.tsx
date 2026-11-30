@@ -19,6 +19,14 @@ function formatReset(retryAt: number, now: number): string {
   return `${clock} (in ${mins} min)`;
 }
 
+/**
+ * F025: failures on our side (or a provider's) link to the public status page, so the user
+ * can tell "it's me" from "it's them". Not for errors the user can fix themselves.
+ */
+const STATUS_LINK_CODES = new Set([
+  'PROVIDER_ERROR', 'STREAM_INTERRUPTED', 'STREAM_TIMEOUT', 'NETWORK_ERROR', 'SERVER_ERROR', 'MODEL_PRICING_MISSING',
+]);
+
 const actionClass =
   'inline-flex h-8 shrink-0 items-center rounded-lg px-3 text-xs font-medium transition-colors ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500';
@@ -116,6 +124,13 @@ export function ChatErrorNotice({ onRetry }: ChatErrorNoticeProps) {
       <div className="min-w-0 flex-1 basis-48">
         <p className="font-medium text-white">{error.message}</p>
         {detail && <p className="mt-0.5 text-xs text-gray-400">{detail}</p>}
+        {STATUS_LINK_CODES.has(error.code) && (
+          <p className="mt-0.5 text-xs text-gray-400">
+            <Link to="/status" target="_blank" rel="noopener" className="underline hover:text-white" data-testid="status-link">
+              Check our status page
+            </Link>
+          </p>
+        )}
       </div>
       {action}
       <button

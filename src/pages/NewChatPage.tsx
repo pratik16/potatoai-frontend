@@ -1,5 +1,6 @@
 import { EmptyState } from '../features/chat/components/EmptyState';
 import { MessageInput } from '../features/chat/components/MessageInput';
+import { StarterPrompts } from '../features/chat/components/StarterPrompts';
 import { TemporaryChatBanner, TemporaryChatToggle } from '../features/chat/components/TemporaryChat';
 import { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
@@ -17,13 +18,15 @@ export default function NewChatPage() {
   }, [dispatch]);
 
   return (
-    <div className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4">
+    <div className="relative flex flex-1 flex-col items-center overflow-y-auto px-4 py-14">
       <div className="absolute right-3 top-3">
         <TemporaryChatToggle />
       </div>
-      <div className="w-full max-w-3xl">
+      {/* my-auto, not justify-center: centred when it fits, scrollable from the top when it does not (375px). */}
+      <div className="my-auto w-full max-w-3xl">
         <EmptyState temporary={temporary} />
         {temporary && <TemporaryChatBanner className="mb-3" />}
+        <div className="mb-3"><StarterPrompts /></div>
         <MessageInput variant="hero" />
       </div>
     </div>

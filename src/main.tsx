@@ -5,10 +5,12 @@ import { BrowserRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { store } from './app/store';
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
+    <ErrorBoundary>
     <HelmetProvider>
       <Provider store={store}>
         <BrowserRouter>
@@ -16,5 +18,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         </BrowserRouter>
       </Provider>
     </HelmetProvider>
+    </ErrorBoundary>
   </React.StrictMode>,
 );

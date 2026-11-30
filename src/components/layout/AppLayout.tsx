@@ -7,6 +7,7 @@ import { Sidebar } from './Sidebar';
 import { Toast } from '../ui/Toast';
 import { useKeyboard } from '../../hooks/useKeyboard';
 import { useTheme } from '../../hooks/useTheme';
+import { KeyboardShortcutsDialog } from '../../features/shortcuts/KeyboardShortcutsDialog';
 
 export function AppLayout() {
   useKeyboard();
@@ -69,6 +70,7 @@ export function AppLayout() {
         <Outlet />
       </main>
 
+      <KeyboardShortcutsDialog />
       {toast && <Toast message={toast.message} type={toast.type} />}
     </div>
   );
