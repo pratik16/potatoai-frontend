@@ -31,7 +31,7 @@ interface MessageActionsProps {
 
 // h-7/w-7 for a mouse; 44px targets on touch screens (U01). The ring shows keyboard focus.
 export const iconButton =
-  'inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors ' +
+  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors ' +
   'hover:bg-surface-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-potato-500 ' +
   'aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent ' +
   '[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
@@ -126,7 +126,8 @@ export function MessageActions({ message, regenerate, readOnly = false }: Messag
       aria-label="Reply actions"
       data-testid="reply-actions"
       className={clsx(
-        'mt-1 flex items-center gap-0.5 opacity-100 transition-opacity',
+        // Wraps on a phone: six 44px touch targets don't fit in one row of a 375px screen.
+        'mt-1 flex flex-wrap items-center gap-0.5 opacity-100 transition-opacity',
         // Hover-reveal only where hovering exists; focus-within keeps it visible for keyboards.
         // While this reply is being read, Stop stays visible without hovering.
         !reading && '[@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100',
