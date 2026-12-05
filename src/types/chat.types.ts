@@ -71,10 +71,18 @@ export interface Message {
    * continue", drawn as a "Summary of the previous chat" card. Absent on other messages.
    */
   kind?:            'summary' | null;
-  /** Phase 4 §4 (G03): turns (user + reply pairs) the model could no longer see when it wrote this reply. */
+  /**
+   * Phase 4 §4 (G03): turns (user + reply pairs) the model could no longer see when it wrote
+   * this reply. With a rolling summary, counts only turns after the summarised ones.
+   */
   context_dropped_turns?: number | null;
   /** Phase 4 §4 (G03): the same, counted in messages; the notice shows this number. */
   context_dropped_messages?: number | null;
+  /**
+   * Rolling summary: the oldest N messages this reply saw only as a summary (0 when none).
+   * They come before any dropped ones. Absent on older API builds: treat as 0.
+   */
+  context_summarized_messages?: number | null;
   /** Phase 4 §5: this turn saved or deleted a memory (best effort, set by an async job). */
   memory_updated?:  boolean;
 }
@@ -156,6 +164,14 @@ export interface ChatDetail extends ChatMeta {
   has_more:      boolean;
   /** F001: true while any reply in this chat is still generating. */
   streaming?:    boolean;
+  /** Rolling summary of the oldest messages, or null when none yet. Absent on older API builds. */
+  context_summary?: ChatContextSummary | null;
+}
+
+/** The chat's rolling summary: how many of its oldest messages it stands in for. */
+export interface ChatContextSummary {
+  summarized_messages: number;
+  updated_at:          string;
 }
 
 export interface ChatState {

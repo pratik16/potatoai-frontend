@@ -379,6 +379,7 @@ export function useChat() {
                     // Phase 4 §4 / §5. Old API builds send neither.
                     context_dropped_turns: evt.context?.dropped_turns ?? null,
                     context_dropped_messages: evt.context?.dropped_messages ?? null,
+                    context_summarized_messages: evt.context?.summarized_messages ?? null,
                     memory_updated: evt.memory_updated === true,
                   };
                   dispatch(addMessage(assistantMsg));

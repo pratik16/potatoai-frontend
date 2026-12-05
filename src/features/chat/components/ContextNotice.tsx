@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { EyeOff, Loader2 } from 'lucide-react';
+import { EyeOff, Loader2, ScrollText } from 'lucide-react';
 import { useAppDispatch } from '../../../app/hooks';
 import { showToast } from '../../../app/uiSlice';
 import { useContinueSummaryMutation, useGetChatQuery } from '../chatApi';
@@ -35,6 +35,9 @@ function summaryError(err: unknown): string {
  * G03 (contract phase4.md §4): under the latest reply, when the model wrote it without
  * the oldest turns of a long chat. Offers a new chat that starts from a summary (house
  * cost: the summary is not charged to the user).
+ *
+ * Rolling summary: when the oldest messages reached the model only as a summary, says so
+ * calmly. Messages dropped entirely after the summary keep the "can no longer see" wording.
  */
 export function ContextNotice({ message }: { message: Message }) {
   const { chatId } = useParams<{ chatId: string }>();
@@ -49,7 +52,20 @@ export function ContextNotice({ message }: { message: Message }) {
 
   // The notice counts messages; a turn is a question and its reply, so two each.
   const dropped = message.context_dropped_messages || (message.context_dropped_turns ?? 0) * 2;
-  if (message.role !== 'assistant' || dropped <= 0 || !chatId) return null;
+  // Rolling summary: the oldest messages, seen as a summary. Dropped ones come after them.
+  const summarized = message.context_summarized_messages ?? 0;
+  if (message.role !== 'assistant' || (dropped <= 0 && summarized <= 0) || !chatId) return null;
+
+  const plural = (n: number) => (n === 1 ? '' : 's');
+  let notice: string;
+  if (summarized > 0 && dropped > 0) {
+    notice = `The first ${summarized} ${summarized === 1 ? 'message is' : 'messages are'} summarised for the model, and it can no longer see the ${dropped} message${plural(dropped)} after ${summarized === 1 ? 'it' : 'them'}.`;
+  } else if (summarized > 0) {
+    notice = `The first ${summarized} ${summarized === 1 ? 'message' : 'messages'} of this chat ${summarized === 1 ? 'is' : 'are'} summarised for the model.`;
+  } else {
+    notice = `The model can no longer see the first ${dropped} message${plural(dropped)} of this chat.`;
+  }
+  const Icon = dropped > 0 ? EyeOff : ScrollText;
 
   const run = async () => {
     setPending(true);
@@ -71,10 +87,11 @@ export function ContextNotice({ message }: { message: Message }) {
       className="-mt-3 mb-6 flex flex-wrap items-center gap-x-3 gap-y-1.5 pl-10 text-xs text-gray-500"
     >
       <span className="flex items-center gap-1.5">
-        <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        The model can no longer see the first {dropped} message{dropped === 1 ? '' : 's'} of this chat.
+        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {notice}
       </span>
-      {!temporary && (
+      {/* Only offered when something was lost outright: a summary already carries the gist. */}
+      {!temporary && dropped > 0 && (
         <button
           type="button"
           onClick={() => { void run(); }}
